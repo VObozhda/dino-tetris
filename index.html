@@ -1,15 +1,15 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Dino Tetris — Jurassic Blocks</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🦖%3C/text%3E%3C/svg%3E">
 <style>html,body{margin:0;background:#020807;color:#f1e8cf}#boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:700 18px sans-serif;letter-spacing:3px;color:#f2a30f}</style>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
-<div id="boot">Загрузка…</div>
+<div id="boot">Loading…</div>
 <canvas id="bg" aria-hidden="true"></canvas>
 <div class="fog" aria-hidden="true"></div>
 <div class="fog f2" aria-hidden="true"></div>
@@ -18,22 +18,22 @@
   <header class="title">
     <div class="hazard"></div>
     <h1>DINO <span>TETRIS</span></h1>
-    <p>Jurassic Blocks · семь видов динозавров</p>
+    <p>Jurassic Blocks · seven dinosaur species</p>
   </header>
 
   <section class="game">
     <aside class="side left">
       <div class="panel p-hold">
-        <h2>Запас</h2>
+        <h2>Hold</h2>
         <canvas id="hold" class="pv"></canvas>
       </div>
       <div class="panel stats">
-        <div class="stat"><span>Счёт</span><b id="score">0</b></div>
-        <div class="stat"><span>Уровень</span><b id="level">1</b></div>
-        <div class="stat"><span>Линии</span><b id="lines">0</b></div>
-        <div class="stat best"><span>Рекорд</span><b id="best">0</b></div>
+        <div class="stat"><span>Score</span><b id="score">0</b></div>
+        <div class="stat"><span>Level</span><b id="level">1</b></div>
+        <div class="stat"><span>Lines</span><b id="lines">0</b></div>
+        <div class="stat best"><span>Best</span><b id="best">0</b></div>
       </div>
-      <div class="panel cur"><h2>Сейчас</h2><b id="curName">—</b></div>
+      <div class="panel cur"><h2>Now</h2><b id="curName">—</b></div>
     </aside>
 
     <div class="boardwrap">
@@ -41,45 +41,45 @@
       <div id="overlay" class="overlay">
         <div class="card">
           <h2 id="ovTitle">DINO TETRIS</h2>
-          <p id="ovText">Собирай линии из динозавров!</p>
-          <button id="ovBtn" type="button">Начать игру</button>
-          <small>Enter — старт</small>
+          <p id="ovText">Clear rows with dinosaurs!</p>
+          <button id="ovBtn" type="button">Start game</button>
+          <small>Press Enter to start</small>
         </div>
       </div>
     </div>
 
     <aside class="side right">
       <div class="panel p-next">
-        <h2>Далее</h2>
+        <h2>Next</h2>
         <div class="nextwrap"><canvas id="next" class="pv"></canvas></div>
       </div>
       <div class="panel help">
-        <h2>Управление</h2>
+        <h2>Controls</h2>
         <ul>
-          <li><kbd>←</kbd><kbd>→</kbd> движение</li>
-          <li><kbd>↑</kbd> / <kbd>X</kbd> поворот</li>
-          <li><kbd>Z</kbd> поворот назад</li>
-          <li><kbd>↓</kbd> ускорить</li>
-          <li><kbd>Пробел</kbd> сбросить</li>
-          <li><kbd>C</kbd> / <kbd>Shift</kbd> запас</li>
-          <li><kbd>P</kbd> пауза · <kbd>M</kbd> звук</li>
-          <li><kbd>R</kbd> заново</li>
+          <li><kbd>←</kbd><kbd>→</kbd> move</li>
+          <li><kbd>↑</kbd> / <kbd>X</kbd> rotate</li>
+          <li><kbd>Z</kbd> rotate back</li>
+          <li><kbd>↓</kbd> soft drop</li>
+          <li><kbd>Space</kbd> hard drop</li>
+          <li><kbd>C</kbd> / <kbd>Shift</kbd> hold</li>
+          <li><kbd>P</kbd> pause · <kbd>M</kbd> sound</li>
+          <li><kbd>R</kbd> restart</li>
         </ul>
       </div>
     </aside>
   </section>
 
-  <nav class="touch" aria-label="Сенсорное управление">
-    <button data-act="left">◀</button>
-    <button data-act="down">▼</button>
-    <button data-act="right">▶</button>
-    <button data-act="rot">⟳</button>
-    <button data-act="drop">⤓</button>
+  <nav class="touch" aria-label="Touch controls">
+    <button data-act="left" aria-label="Move left">◀</button>
+    <button data-act="down" aria-label="Soft drop">▼</button>
+    <button data-act="right" aria-label="Move right">▶</button>
+    <button data-act="rot" aria-label="Rotate">⟳</button>
+    <button data-act="drop" aria-label="Hard drop">⤓</button>
     <button data-act="hold">HOLD</button>
-    <button data-act="pause">❚❚</button>
+    <button data-act="pause" aria-label="Pause">❚❚</button>
   </nav>
 </main>
-<noscript>Для игры нужен JavaScript.</noscript>
+<noscript>This game needs JavaScript.</noscript>
 <script>
 /* on-screen error report (helps debugging on phones) */
 window.addEventListener('error', function (e) {
@@ -94,8 +94,8 @@ window.addEventListener('error', function (e) {
   var loaded = false;
   function load() {
     if (loaded) return; loaded = true;
-    var s = document.createElement('script'); s.src = 'game.js?v=4';
-    s.onerror = function () { document.getElementById('boot').textContent = 'Не удалось загрузить game.js'; };
+    var s = document.createElement('script'); s.src = 'game.js?v=5';
+    s.onerror = function () { document.getElementById('boot').textContent = 'Could not load game.js'; };
     document.body.appendChild(s);
   }
   if (window.requestAnimationFrame) requestAnimationFrame(function () { setTimeout(load, 30); });

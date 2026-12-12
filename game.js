@@ -14,22 +14,23 @@
 
   /* ---------- Dinosaurs (spawn-orientation minos: [x, y, role]) ---------- */
   const PIECES = {
-    I: { name: 'Брахиозавр',   color: '#2fb5a8', accent: '#aef5e6', N: 4, s0: 0,
-         m: [[0,1,'tail'],[1,1,'body'],[2,1,'neck'],[3,1,'head']] },
-    O: { name: 'Трицератопс',  color: '#c9a43a', accent: '#f4e6b0', N: 2, s0: 0,
-         m: [[0,0,'frill'],[1,0,'horn'],[0,1,'leg'],[1,1,'leg']] },
-    T: { name: 'Тираннозавр',  color: '#b8432f', accent: '#f3d9a8', N: 3, s0: 2,   // spawns in SRS state 2 (legs down)
-         m: [[0,1,'tail'],[1,1,'body'],[2,1,'head'],[1,2,'leg']] },
-    S: { name: 'Стегозавр',    color: '#5da84a', accent: '#ff9d3c', N: 3, s0: 0,
-         m: [[0,1,'tail'],[1,1,'body'],[1,0,'plate'],[2,0,'head']] },
-    Z: { name: 'Велоцираптор', color: '#da7a2b', accent: '#2b1608', N: 3, s0: 0,
-         m: [[0,0,'tail'],[1,0,'body'],[1,1,'leg'],[2,1,'head']] },
-    J: { name: 'Анкилозавр',   color: '#5f7fb3', accent: '#d3def2', N: 3, s0: 0,
-         m: [[0,0,'armor'],[0,1,'club'],[1,1,'armor'],[2,1,'head']] },
-    L: { name: 'Дилофозавр',   color: '#8a62c9', accent: '#ff6d4d', N: 3, s0: 0,
-         m: [[2,0,'head'],[0,1,'tail'],[1,1,'body'],[2,1,'body']] },
+    I: { name: 'Brachiosaurus',  color: '#3f8f86', accent: '#aef5e6', N: 4, s0: 0, m: [[0,1,'a'],[1,1,'a'],[2,1,'a'],[3,1,'a']] },
+    O: { name: 'Triceratops',    color: '#c4724c', accent: '#f4e6b0', N: 2, s0: 0, m: [[0,0,'a'],[1,0,'a'],[0,1,'a'],[1,1,'a']] },
+    T: { name: 'Tyrannosaurus',  color: '#8a4829', accent: '#f3d9a8', N: 3, s0: 2,   // spawns in SRS state 2 (leg down)
+         m: [[0,1,'a'],[1,1,'a'],[2,1,'a'],[1,2,'a']] },
+    S: { name: 'Velociraptor',   color: '#cf6d1f', accent: '#2b1608', N: 3, s0: 0, m: [[0,1,'a'],[1,1,'a'],[1,0,'a'],[2,0,'a']] },
+    Z: { name: 'Stegosaurus',    color: '#5d7d38', accent: '#ff9d3c', N: 3, s0: 0, m: [[0,0,'a'],[1,0,'a'],[1,1,'a'],[2,1,'a']] },
+    J: { name: 'Ankylosaurus',   color: '#617789', accent: '#d3def2', N: 3, s0: 0, m: [[0,0,'a'],[0,1,'a'],[1,1,'a'],[2,1,'a']] },
+    L: { name: 'Dilophosaurus',  color: '#6d5a8a', accent: '#ff6d4d', N: 3, s0: 0, m: [[2,0,'a'],[0,1,'a'],[1,1,'a'],[2,1,'a']] },
   };
   const KINDS = Object.keys(PIECES);
+  /* bounding box of each dinosaur in its spawn orientation (= size of its sprite in cells) */
+  const BB = {};
+  for (const k of KINDS) {
+    let x0 = 9, y0 = 9, x1 = -9, y1 = -9;
+    for (const [x, y] of PIECES[k].m) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    BB[k] = { x0, y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+  }
 
   /* SRS wall kicks, written with y pointing UP (as in the guideline); flipped on use. */
   const KICKS_JLSTZ = {
@@ -75,7 +76,7 @@
 
   function makePiece(k) {
     const d = PIECES[k];
-    return { k, id: ++pieceSeq, rot: 0, x: Math.floor((COLS - d.N) / 2), y: 0, minos: d.m.map(([x, y, role]) => ({ x, y, role })) };
+    return { k, id: ++pieceSeq, rot: 0, x: Math.floor((COLS - d.N) / 2), y: 0, minos: d.m.map(([x, y]) => ({ x, y, mx: x - BB[k].x0, my: y - BB[k].y0 })) };
   }
   function collides(minos, px, py) {
     for (const m of minos) {
@@ -143,10 +144,10 @@
   /* Each dinosaur has its own voice: wave, pitch contour, vibrato, filter sweep */
   const ROARS = {
     T: { w: 'sawtooth', f: [180, 125, 58],   d: 0.85, lfo: 24, lp: [1600, 240], v: 0.2,  n: 0.12, nc: 800 },   // deep tyrant roar
-    Z: { w: 'sawtooth', f: [650, 1500, 850], d: 0.45, lfo: 52, lp: [3600, 1400], v: 0.1, n: 0.08, nc: 3200 },  // shrill screech
+    Z: { w: 'square',   f: [230, 165, 100],  d: 0.5,  lfo: 11, lp: [1000, 300], v: 0.1,  n: 0.05, nc: 500 },   // grunt
     I: { w: 'triangle', f: [80, 160, 72],    d: 1.0,  lfo: 5,  lp: [800, 280],  v: 0.26, n: 0.03, nc: 300 },   // low horn-like bellow
     O: { w: 'sawtooth', f: [135, 98, 62],    d: 0.65, lfo: 16, lp: [1000, 300], v: 0.2,  n: 0.08, nc: 500 },   // bull-like bellow
-    S: { w: 'square',   f: [230, 165, 100],  d: 0.5,  lfo: 11, lp: [1000, 300], v: 0.1,  n: 0.05, nc: 500 },   // grunt
+    S: { w: 'sawtooth', f: [650, 1500, 850], d: 0.45, lfo: 52, lp: [3600, 1400], v: 0.1, n: 0.08, nc: 3200 },  // shrill screech
     J: { w: 'sawtooth', f: [105, 78, 50],    d: 0.6,  lfo: 9,  lp: [520, 190],  v: 0.22, n: 0.08, nc: 360 },   // heavy rumble
     L: { w: 'sawtooth', f: [620, 330, 430],  d: 0.55, lfo: 64, lp: [3200, 900], v: 0.09, n: 0.14, nc: 4200 },  // hissing frill-rattle
   };
@@ -246,241 +247,317 @@
   }
 
   /* ==========================================================================
-     GRAPHICS — dinosaur tiles that merge into one creature
+     GRAPHICS — every dinosaur is one hand-built illustration (a "sprite") that
+     covers its whole tetromino. Each board cell shows its own slice of it, so
+     cut-up dinosaurs after a line clear still look like pieces of one animal.
      ========================================================================== */
-  const shadeCache = new Map();
-  function shade(hex, a) {
-    const key = hex + a; let v = shadeCache.get(key); if (v) return v;
-    const n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255, t = a < 0 ? 0 : 255, p = Math.abs(a);
-    v = `rgb(${Math.round(r + (t - r) * p)},${Math.round(g + (t - g) * p)},${Math.round(b + (t - b) * p)})`;
-    shadeCache.set(key, v); return v;
-  }
+  const SPR = 128;                       // sprite pixels per cell
+  const sprites = {};
+  const IVORY = '#f1e8cf';
+
   function rgba(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
-  function rrect(c, x, y, w, h, [tl, tr, br, bl]) {
-    c.moveTo(x + tl, y); c.lineTo(x + w - tr, y); c.arcTo(x + w, y, x + w, y + tr, tr);
-    c.lineTo(x + w, y + h - br); c.arcTo(x + w, y + h, x + w - br, y + h, br);
-    c.lineTo(x + bl, y + h); c.arcTo(x, y + h, x, y + h - bl, bl);
-    c.lineTo(x, y + tl); c.arcTo(x, y, x + tl, y, tl); c.closePath();
-  }
   function disc(c, x, y, r) { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); }
   function poly(c, pts) { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.closePath(); }
 
-  /** Local-frame geometry. lj = [up,right,down,left] joined to a neighbour cell of the SAME dinosaur. */
-  function bodyGeom(k, role, lj) {
-    const I = 0.025;
-    let x0 = lj[3] ? -0.5 : -0.5 + I, x1 = lj[1] ? 0.5 : 0.5 - I, y0 = lj[0] ? -0.5 : -0.5 + I, y1 = lj[2] ? 0.5 : 0.5 - I;
-    const R = [0.13, 0.13, 0.13, 0.13];     // tl, tr, br, bl
-    let taper = null;
-    if (role === 'neck') { y0 = -0.3; y1 = 0.3; }
-    if (k === 'I' && role === 'head') { y0 = -0.32; y1 = 0.32; }
-    if (role === 'head' || role === 'horn') { R[1] = 0.34; R[2] = 0.28; }
-    if (role === 'tail' || role === 'club') { R[0] = 0.2; R[3] = 0.2; if (!lj[0] && !lj[2]) taper = role === 'club' ? 0.22 : 0.16; }
-    if (lj[0]) { R[0] = 0; R[1] = 0; } if (lj[1]) { R[1] = 0; R[2] = 0; }
-    if (lj[2]) { R[2] = 0; R[3] = 0; } if (lj[3]) { R[3] = 0; R[0] = 0; }
-    return { x0, x1, y0, y1, R, taper };
-  }
-  function bodyPath(c, g) {
-    c.beginPath();
-    if (g.taper != null) {
-      const t = g.taper, lx = g.x0 + 0.07;
-      c.moveTo(lx, -t); c.lineTo(g.x1, g.y0); c.lineTo(g.x1, g.y1); c.lineTo(lx, t); c.quadraticCurveTo(g.x0 - 0.02, 0, lx, -t); c.closePath();
-    } else rrect(c, g.x0, g.y0, g.x1 - g.x0, g.y1 - g.y0, g.R);
-  }
-  /** outline only on edges that are NOT glued to the same dinosaur */
-  function bodyStroke(c, g, lj) {
-    c.beginPath();
-    if (g.taper != null) {
-      const t = g.taper, lx = g.x0 + 0.07;
-      c.moveTo(lx, -t); c.lineTo(g.x1, g.y0);
-      c.moveTo(g.x1, g.y1); c.lineTo(lx, t);
-      c.quadraticCurveTo(g.x0 - 0.02, 0, lx, -t);
-      if (!lj[1]) { c.moveTo(g.x1, g.y0); c.lineTo(g.x1, g.y1); }
-      return;
+  /** smooth closed/open curve through points (Catmull-Rom converted to Beziers) */
+  function sp(c, pts, closed = true) {
+    const n = pts.length, P = (i) => (closed ? pts[(i + n) % n] : pts[Math.max(0, Math.min(n - 1, i))]), m = closed ? n : n - 1;
+    c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 0; i < m; i++) {
+      const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
+      c.bezierCurveTo(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6, p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]);
     }
-    const { x0, x1, y0, y1 } = g, [tl, tr, br, bl] = g.R, P = Math.PI;
-    if (!lj[0]) { c.moveTo(x0 + tl, y0); c.lineTo(x1 - tr, y0); }
-    if (!lj[1]) { c.moveTo(x1, y0 + tr); c.lineTo(x1, y1 - br); }
-    if (!lj[2]) { c.moveTo(x1 - br, y1); c.lineTo(x0 + bl, y1); }
-    if (!lj[3]) { c.moveTo(x0, y1 - bl); c.lineTo(x0, y0 + tl); }
-    if (tr > 0) { c.moveTo(x1 - tr, y0); c.arc(x1 - tr, y0 + tr, tr, -P / 2, 0); }
-    if (br > 0) { c.moveTo(x1, y1 - br); c.arc(x1 - br, y1 - br, br, 0, P / 2); }
-    if (bl > 0) { c.moveTo(x0 + bl, y1); c.arc(x0 + bl, y1 - bl, bl, P / 2, P); }
-    if (tl > 0) { c.moveTo(x0, y0 + tl); c.arc(x0 + tl, y0 + tl, tl, P, P * 1.5); }
+    if (closed) c.closePath();
   }
 
+  /* skin textures (drawn inside a clip) */
+  function scales(size, col, seed) {
+    return (c, x0, y0, x1, y1) => {
+      const r = mulberry(seed); c.strokeStyle = col; c.lineWidth = size * 0.14; let row = 0;
+      for (let y = y0; y < y1 + size; y += size * 0.78, row++) for (let x = x0 - size; x < x1 + size; x += size) {
+        c.beginPath(); c.arc(x + (row & 1 ? size / 2 : 0) + (r() - 0.5) * size * 0.25, y, size * 0.52, 0.2, Math.PI - 0.2); c.stroke();
+      }
+    };
+  }
+  function speckles(n, seed, cols, rmin, rmax) {
+    return (c, x0, y0, x1, y1) => {
+      const r = mulberry(seed);
+      for (let i = 0; i < n; i++) { c.fillStyle = cols[Math.floor(r() * cols.length)]; disc(c, x0 + r() * (x1 - x0), y0 + r() * (y1 - y0), rmin + r() * (rmax - rmin)); c.fill(); }
+    };
+  }
+  function bands(step, w, slant, col, from, to) {
+    return (c, x0, y0, x1, y1) => {
+      c.fillStyle = col;
+      for (let x = Math.max(x0, from) - 1; x < Math.min(x1, to) + 1; x += step) { poly(c, [[x, y0 - 0.1], [x + w, y0 - 0.1], [x + w + slant, y1 + 0.1], [x + slant, y1 + 0.1]]); c.fill(); }
+    };
+  }
+  const mix = (...fns) => (c, x0, y0, x1, y1) => fns.forEach((f) => f(c, x0, y0, x1, y1));
+
+  /** one anatomical part: gradient skin + texture + soft inner shadow + sheen + outline */
+  function part(c, pts, o) {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+    const h = y1 - y0;
+    sp(c, pts);
+    const g = c.createLinearGradient(0, y0, 0, y1);
+    g.addColorStop(0, o.top); g.addColorStop(0.5, o.mid); g.addColorStop(1, o.bot);
+    c.fillStyle = g; c.fill();
+    c.save(); c.clip();
+    if (o.belly) {
+      const bg = c.createLinearGradient(0, y0 + h * 0.5, 0, y1); bg.addColorStop(0, 'rgba(0,0,0,0)'); bg.addColorStop(1, o.belly);
+      c.fillStyle = bg; c.fillRect(x0, y0, x1 - x0, h);
+    }
+    if (o.tex) o.tex(c, x0, y0, x1, y1);
+    c.lineJoin = 'round'; sp(c, pts);
+    const k = Math.min(1, h / 0.7);                      // thin parts get a lighter inner shadow
+    c.strokeStyle = `rgba(0,0,0,${0.13 * k})`; c.lineWidth = 0.3 * k; c.stroke();
+    c.strokeStyle = `rgba(0,0,0,${0.2 * k})`; c.lineWidth = 0.15 * k; c.stroke();
+    c.strokeStyle = `rgba(0,0,0,${0.24 * k})`; c.lineWidth = 0.05; c.stroke();
+    const hg = c.createLinearGradient(0, y0, 0, y0 + h * 0.42); hg.addColorStop(0, 'rgba(255,255,255,.3)'); hg.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = hg; c.fillRect(x0, y0, x1 - x0, h * 0.42);
+    if (o.after) o.after(c, x0, y0, x1, y1);
+    c.restore();
+    sp(c, pts); c.lineJoin = 'round'; c.lineWidth = 0.016; c.strokeStyle = 'rgba(14,9,4,.85)'; c.stroke();
+  }
   function eye(c, x, y, r, iris) {
-    c.fillStyle = 'rgba(0,0,0,.7)'; disc(c, x, y, r * 1.3); c.fill();
-    const eg = c.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
-    eg.addColorStop(0, '#fffbd0'); eg.addColorStop(0.35, iris); eg.addColorStop(1, shade(iris.startsWith('#') ? iris : '#aa6600', -0.45));
-    c.fillStyle = eg; disc(c, x, y, r); c.fill();
-    c.fillStyle = '#080400'; c.beginPath(); c.ellipse(x, y, r * 0.28, r * 0.86, 0, 0, Math.PI * 2); c.fill();
-    c.fillStyle = 'rgba(255,255,255,.95)'; disc(c, x - r * 0.38, y - r * 0.4, r * 0.2); c.fill();
+    c.fillStyle = 'rgba(0,0,0,.8)'; c.beginPath(); c.ellipse(x, y, r * 1.35, r * 1.15, 0, 0, Math.PI * 2); c.fill();
+    const g = c.createRadialGradient(x - r * 0.25, y - r * 0.25, r * 0.05, x, y, r); g.addColorStop(0, '#fffbe0'); g.addColorStop(0.3, iris); g.addColorStop(1, '#4a2a00');
+    c.fillStyle = g; disc(c, x, y, r); c.fill();
+    c.fillStyle = '#050200'; c.beginPath(); c.ellipse(x, y, r * 0.26, r * 0.85, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.95)'; disc(c, x - r * 0.35, y - r * 0.4, r * 0.2); c.fill();
   }
-  function teeth(c, x0, x1, y, n, h) {
-    c.fillStyle = '#fff8e2'; c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 0.015;
-    const step = (x1 - x0) / n;
-    for (let i = 0; i < n; i++) { const x = x0 + i * step; poly(c, [[x, y], [x + step * 0.85, y], [x + step * 0.42, y + h]]); c.fill(); c.stroke(); }
+  function teethRow(c, pts, h, flip) {
+    c.fillStyle = IVORY; c.strokeStyle = 'rgba(60,40,20,.8)'; c.lineWidth = 0.008;
+    for (let i = 0; i < pts.length; i++) {
+      const [x, y, w] = pts[i], d = flip ? -h : h; poly(c, [[x, y], [x + w, y], [x + w * 0.45, y + d]]); c.fill(); c.stroke();
+    }
+  }
+  function claw(c, x, y, dx, dy, w) {
+    const nx = -dy, ny = dx, l = Math.hypot(nx, ny) || 1, ux = nx / l * w, uy = ny / l * w;
+    const g = c.createLinearGradient(x, y, x + dx, y + dy); g.addColorStop(0, '#d8cdb2'); g.addColorStop(1, '#6b5c40');
+    c.fillStyle = g; c.strokeStyle = 'rgba(30,20,10,.85)'; c.lineWidth = 0.012;
+    c.beginPath(); c.moveTo(x - ux, y - uy); c.quadraticCurveTo(x + dx * 0.55 + ux * 0.4, y + dy * 0.55 + uy * 0.4, x + dx, y + dy); c.quadraticCurveTo(x + dx * 0.4 - ux * 0.2, y + dy * 0.4 - uy * 0.2, x + ux, y + uy); c.closePath(); c.fill(); c.stroke();
+  }
+  function brow(c, pts) { c.strokeStyle = 'rgba(15,8,2,.75)'; c.lineWidth = 0.035; c.lineCap = 'round'; sp(c, pts, false); c.stroke(); }
+  function line(c, pts, col, w) { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; sp(c, pts, false); c.stroke(); }
+
+  const ART = {
+    /* ---------- Tyrannosaurus (3x2): torso across the top, one big leg below ---------- */
+    T(c) {
+      const skin = { top: '#4e2615', mid: '#8a4829', bot: '#b98a5c', belly: 'rgba(235,205,150,.55)',
+        tex: mix(scales(0.075, 'rgba(0,0,0,.12)', 11), bands(0.2, 0.07, 0.06, 'rgba(25,8,0,.3)', 0.25, 2.3), speckles(70, 5, ['rgba(255,220,170,.1)', 'rgba(0,0,0,.14)'], 0.006, 0.014)) };
+      const legPts = [[1.0, 0.55], [1.35, 0.45], [1.8, 0.6], [1.96, 0.95], [1.86, 1.3], [1.68, 1.55], [1.72, 1.78], [1.94, 1.9], [2.0, 1.98], [1.1, 1.98], [1.2, 1.88], [1.42, 1.8], [1.38, 1.5], [1.15, 1.15], [0.98, 0.85]];
+      c.save(); c.translate(-0.32, -0.02); part(c, legPts, { ...skin, top: '#331a0e', mid: '#5c3019', bot: '#7a5436', belly: null }); c.restore();   // far leg
+      part(c, [[0.02, 0.42], [0.35, 0.34], [0.7, 0.26], [1.05, 0.2], [1.45, 0.17], [1.85, 0.2], [2.1, 0.13], [2.3, 0.08], [2.6, 0.05], [2.85, 0.12], [2.97, 0.26], [2.97, 0.4], [2.9, 0.5], [2.95, 0.6], [2.85, 0.72], [2.6, 0.76], [2.35, 0.72], [2.2, 0.85], [2.05, 1.0], [1.7, 1.08], [1.3, 1.1], [1.0, 1.05], [0.8, 0.85], [0.5, 0.62], [0.2, 0.52]], skin);
+      part(c, legPts, { ...skin, tex: mix(scales(0.075, 'rgba(0,0,0,.12)', 12), speckles(40, 8, ['rgba(0,0,0,.15)'], 0.006, 0.014)) });
+      for (const [x, y, dx, dy] of [[1.85, 1.93, 0.14, 0.05], [1.6, 1.95, 0.1, 0.05], [1.4, 1.95, 0.08, 0.05]]) claw(c, x, y, dx, dy, 0.035);
+      // tiny arm
+      part(c, [[1.95, 0.9], [2.15, 0.92], [2.3, 1.05], [2.4, 1.14], [2.3, 1.18], [2.2, 1.1], [2.05, 1.08]], { ...skin, bot: '#8a6a45', belly: null });
+      claw(c, 2.38, 1.13, 0.1, 0.05, 0.02); claw(c, 2.34, 1.17, 0.09, 0.07, 0.02);
+      // head details
+      brow(c, [[2.38, 0.17], [2.5, 0.12], [2.65, 0.15]]); eye(c, 2.52, 0.22, 0.055, '#ffbd1f');
+      c.fillStyle = '#120804'; disc(c, 2.9, 0.24, 0.016); c.fill();
+      line(c, [[2.95, 0.5], [2.8, 0.55], [2.6, 0.56], [2.42, 0.53]], 'rgba(10,3,0,.9)', 0.03);
+      teethRow(c, [[2.5, 0.54, 0.05], [2.57, 0.56, 0.05], [2.64, 0.56, 0.05], [2.71, 0.55, 0.05], [2.78, 0.54, 0.05], [2.85, 0.51, 0.05]], 0.07, false);
+      teethRow(c, [[2.6, 0.6, 0.04], [2.7, 0.6, 0.04], [2.8, 0.58, 0.04]], -0.04, false);
+    },
+
+    /* ---------- Triceratops (2x2) ---------- */
+    O(c) {
+      const hide = { top: '#5d5a3c', mid: '#85835a', bot: '#b9b085', belly: 'rgba(225,215,170,.45)',
+        tex: mix(scales(0.08, 'rgba(0,0,0,.12)', 21), speckles(80, 3, ['rgba(0,0,0,.12)', 'rgba(255,255,230,.08)'], 0.006, 0.016)) };
+      const leg = (x, top) => [[x, top], [x + 0.38, top], [x + 0.4, top + 0.35], [x + 0.46, top + 0.5], [x - 0.02, top + 0.53], [x + 0.02, top + 0.35]];
+      const dark = { ...hide, top: '#3b3a26', mid: '#57553a', bot: '#706d4d', belly: null };
+      part(c, leg(0.4, 1.45), dark); part(c, leg(1.18, 1.45), dark);                                // far legs
+      part(c, [[0.02, 1.08], [0.3, 0.95], [0.55, 0.78], [0.9, 0.7], [1.25, 0.74], [1.45, 0.9], [1.5, 1.2], [1.45, 1.5], [1.2, 1.62], [0.8, 1.64], [0.45, 1.58], [0.28, 1.35], [0.12, 1.18]], hide);
+      // frill
+      const frill = [[1.0, 0.95], [0.94, 0.55], [1.04, 0.25], [1.3, 0.07], [1.6, 0.09], [1.82, 0.28], [1.85, 0.6], [1.74, 0.92], [1.5, 1.05]];
+      part(c, frill, { top: '#9c4a34', mid: '#c4724c', bot: '#e3b98a', tex: mix(scales(0.1, 'rgba(60,10,0,.18)', 4), (cc, x0, y0, x1, y1) => {
+        cc.strokeStyle = 'rgba(70,15,5,.35)'; cc.lineWidth = 0.02;
+        for (let a = -0.9; a <= 0.9; a += 0.3) { cc.beginPath(); cc.moveTo(1.4, 0.95); cc.lineTo(1.4 + Math.sin(a) * 0.6, 0.95 - Math.cos(a) * 0.9); cc.stroke(); }
+      }) });
+      for (const [x, y] of [[0.96, 0.58], [1.03, 0.3], [1.2, 0.13], [1.45, 0.07], [1.68, 0.14], [1.82, 0.32], [1.85, 0.58]]) { const g = c.createRadialGradient(x - 0.01, y - 0.01, 0.005, x, y, 0.06); g.addColorStop(0, '#fff6dc'); g.addColorStop(1, '#b7a070'); c.fillStyle = g; disc(c, x, y, 0.055); c.fill(); c.strokeStyle = 'rgba(40,20,5,.8)'; c.lineWidth = 0.012; c.stroke(); }
+      // head
+      part(c, [[1.45, 0.95], [1.6, 0.85], [1.8, 0.92], [1.95, 1.08], [2.0, 1.25], [1.96, 1.45], [1.78, 1.54], [1.55, 1.47], [1.42, 1.3]], { ...hide, top: '#6e6a47', mid: '#8f8c60', bot: '#c4b98e' });
+      part(c, [[1.88, 1.12], [1.99, 1.2], [2.0, 1.4], [1.9, 1.5], [1.82, 1.4], [1.84, 1.22]], { top: '#e8d9a0', mid: '#cdb77a', bot: '#8e7a45' });  // beak
+      const horn = (pts) => part(c, pts, { top: '#fff4d6', mid: '#e3d3a4', bot: '#8d7a50' });
+      horn([[1.6, 0.92], [1.7, 0.6], [1.86, 0.34], [1.93, 0.28], [1.86, 0.55], [1.8, 0.9]]);
+      horn([[1.9, 1.1], [1.97, 0.97], [2.0, 0.94], [1.99, 1.12]]);
+      brow(c, [[1.6, 1.0], [1.7, 0.96], [1.8, 1.0]]); eye(c, 1.7, 1.08, 0.048, '#f2b21c');
+      // near legs
+      part(c, leg(0.52, 1.4), { ...hide, belly: null }); part(c, leg(1.1, 1.4), { ...hide, belly: null });
+      for (const x of [0.56, 0.72, 0.88, 1.14, 1.3, 1.46]) claw(c, x, 1.94, 0.01, 0.045, 0.03);
+    },
+
+    /* ---------- Stegosaurus (3x2): tail high at the left, head low at the right ---------- */
+    Z(c) {
+      const skin = { top: '#334c22', mid: '#5d7d38', bot: '#9aa862', belly: 'rgba(215,210,150,.5)',
+        tex: mix(scales(0.085, 'rgba(0,0,0,.12)', 31), speckles(90, 9, ['rgba(0,0,0,.14)', 'rgba(220,230,150,.1)'], 0.007, 0.018)) };
+      const dark = { ...skin, top: '#223317', mid: '#3b5226', bot: '#566a38', belly: null };
+      const hind = [[0.95, 1.15], [1.4, 1.1], [1.52, 1.4], [1.42, 1.75], [1.48, 1.95], [0.95, 1.97], [1.0, 1.75], [0.9, 1.4]];
+      const front = [[1.85, 1.3], [2.2, 1.3], [2.26, 1.6], [2.22, 1.95], [1.8, 1.97], [1.85, 1.7]];
+      c.save(); c.translate(-0.28, 0); part(c, hind, dark); c.restore(); c.save(); c.translate(-0.25, 0); part(c, front, dark); c.restore();
+      // tail with thagomizer
+      part(c, [[0.72, 0.68], [0.5, 0.62], [0.28, 0.6], [0.04, 0.66], [0.03, 0.78], [0.26, 0.8], [0.5, 0.9], [0.78, 1.05]], skin);
+      for (const [x, y, dx, dy] of [[0.1, 0.62, -0.06, -0.3], [0.22, 0.6, -0.02, -0.34], [0.12, 0.78, -0.1, 0.22], [0.26, 0.78, -0.02, 0.28]]) {
+        const g = c.createLinearGradient(x, y, x + dx, y + dy); g.addColorStop(0, '#e8dcc0'); g.addColorStop(1, '#5b4a2a'); c.fillStyle = g;
+        poly(c, [[x - 0.045, y], [x + dx, y + dy], [x + 0.05, y]]); c.fill(); c.strokeStyle = 'rgba(20,10,0,.85)'; c.lineWidth = 0.014; c.stroke();
+      }
+      // plates behind the body
+      const plates = [[0.9, 0.7, 0.3], [1.15, 0.57, 0.42], [1.4, 0.52, 0.5], [1.65, 0.52, 0.46], [1.88, 0.62, 0.37], [2.08, 0.77, 0.28]];
+      for (const [x, y, h] of plates) {
+        const pts = [[x - 0.13, y + 0.06], [x - 0.09, y - h * 0.6], [x - 0.01, y - h], [x + 0.1, y - h * 0.55], [x + 0.15, y + 0.06]];
+        part(c, pts, { top: '#f08a3c', mid: '#cf5a22', bot: '#8a2c10', tex: (cc, x0, y0, x1, y1) => { cc.strokeStyle = 'rgba(70,10,0,.45)'; cc.lineWidth = 0.014; for (let i = -2; i <= 2; i++) { cc.beginPath(); cc.moveTo(x + i * 0.025, y0 + (y1 - y0) * 0.95); cc.lineTo(x + i * 0.045, y0 + (y1 - y0) * 0.15); cc.stroke(); } } });
+      }
+      part(c, [[0.7, 0.8], [0.95, 0.62], [1.3, 0.5], [1.7, 0.52], [2.0, 0.68], [2.2, 0.9], [2.3, 1.15], [2.15, 1.45], [1.8, 1.55], [1.4, 1.55], [1.05, 1.42], [0.8, 1.15], [0.68, 0.95]], skin);
+      part(c, [[2.05, 0.8], [2.35, 0.92], [2.55, 1.2], [2.75, 1.3], [2.95, 1.45], [2.98, 1.6], [2.76, 1.72], [2.5, 1.7], [2.28, 1.48], [2.08, 1.2]], skin);
+      part(c, front, { ...skin, belly: null }); part(c, hind, { ...skin, belly: null });
+      for (const [x, y] of [[1.0, 1.95], [1.17, 1.96], [1.34, 1.95], [1.9, 1.95], [2.05, 1.96], [2.2, 1.95]]) claw(c, x, y, 0.0, 0.04, 0.03);
+      eye(c, 2.78, 1.45, 0.036, '#e9c04a');
+      line(c, [[2.97, 1.58], [2.82, 1.62], [2.66, 1.6]], 'rgba(10,3,0,.85)', 0.022);
+      c.fillStyle = '#e4d8b0'; poly(c, [[2.88, 1.5], [2.98, 1.56], [2.9, 1.63]]); c.fill();
+    },
+
+    /* ---------- Velociraptor (3x2): head high at the right, tail low at the left ---------- */
+    S(c) {
+      const skin = { top: '#7a3208', mid: '#cf6d1f', bot: '#f0b160', belly: 'rgba(250,230,185,.6)',
+        tex: mix(scales(0.06, 'rgba(0,0,0,.12)', 41), bands(0.16, 0.06, 0.22, 'rgba(35,12,0,.45)', 0.2, 2.6)) };
+      const leg = [[1.0, 1.05], [1.45, 1.0], [1.65, 1.3], [1.45, 1.6], [1.6, 1.75], [1.8, 1.9], [1.86, 1.97], [1.2, 1.97], [1.3, 1.9], [1.3, 1.75], [1.18, 1.55], [0.98, 1.3]];
+      c.save(); c.translate(-0.25, -0.03); part(c, leg, { ...skin, top: '#4a1d04', mid: '#8a430f', bot: '#a8703a', belly: null }); c.restore();
+      part(c, [[0.02, 1.42], [0.3, 1.3], [0.65, 1.2], [0.95, 1.0], [1.25, 0.72], [1.55, 0.55], [1.85, 0.4], [2.05, 0.25], [2.3, 0.12], [2.6, 0.1], [2.85, 0.2], [2.98, 0.3], [2.95, 0.42], [2.7, 0.48], [2.45, 0.5], [2.25, 0.48], [2.0, 0.62], [1.9, 0.85], [1.75, 1.15], [1.4, 1.32], [1.1, 1.3], [0.85, 1.3], [0.55, 1.42], [0.25, 1.5]], skin);
+      part(c, leg, { ...skin, belly: null, tex: mix(scales(0.06, 'rgba(0,0,0,.12)', 42), bands(0.16, 0.06, 0.1, 'rgba(35,12,0,.4)', 0.9, 1.9)) });
+      claw(c, 1.62, 1.82, 0.22, 0.1, 0.035);                                          // the sickle claw
+      for (const [x, y, dx, dy] of [[1.75, 1.96, 0.12, 0.03], [1.55, 1.97, 0.1, 0.03], [1.38, 1.97, 0.1, 0.03]]) claw(c, x, y, dx, dy, 0.03);
+      part(c, [[1.9, 0.85], [2.15, 0.95], [2.35, 1.05], [2.46, 1.12], [2.38, 1.18], [2.2, 1.13], [1.98, 1.08]], { ...skin, belly: null });
+      claw(c, 2.44, 1.12, 0.1, 0.04, 0.02); claw(c, 2.4, 1.17, 0.09, 0.07, 0.02);
+      brow(c, [[2.38, 0.17], [2.5, 0.12], [2.65, 0.15]]); eye(c, 2.52, 0.22, 0.05, '#ff6a1a');
+      c.fillStyle = '#120804'; disc(c, 2.9, 0.26, 0.013); c.fill();
+      line(c, [[2.95, 0.43], [2.8, 0.47], [2.6, 0.48], [2.44, 0.46]], 'rgba(10,3,0,.9)', 0.026);
+      teethRow(c, [[2.5, 0.47, 0.045], [2.57, 0.48, 0.045], [2.64, 0.48, 0.045], [2.71, 0.47, 0.045], [2.78, 0.46, 0.045], [2.85, 0.44, 0.045]], 0.065, false);
+    },
+
+    /* ---------- Ankylosaurus (3x2): armoured body, club tail raised at the left ---------- */
+    J(c) {
+      const hide = { top: '#37495a', mid: '#617789', bot: '#9aa8b2', belly: 'rgba(210,215,200,.35)',
+        tex: mix(scales(0.08, 'rgba(0,0,0,.12)', 51), speckles(70, 6, ['rgba(0,0,0,.14)', 'rgba(255,255,255,.07)'], 0.006, 0.014)) };
+      const dark = { ...hide, top: '#222d38', mid: '#3a4958', bot: '#566472', belly: null };
+      const leg = (x) => [[x, 1.62], [x + 0.38, 1.62], [x + 0.4, 1.85], [x + 0.46, 1.97], [x - 0.04, 1.98], [x, 1.85]];
+      part(c, leg(0.78), dark); part(c, leg(1.9), dark);
+      // tail stalk rising to the club
+      part(c, [[0.88, 1.4], [0.62, 1.4], [0.44, 1.22], [0.34, 0.95], [0.31, 0.78], [0.44, 0.76], [0.5, 0.95], [0.6, 1.17], [0.78, 1.3], [0.92, 1.33]], hide);
+      const club = [[0.12, 0.56], [0.2, 0.34], [0.4, 0.26], [0.6, 0.34], [0.66, 0.56], [0.55, 0.78], [0.36, 0.84], [0.18, 0.76]];
+      part(c, club, { top: '#6d7e8c', mid: '#46586a', bot: '#26323d', tex: scales(0.09, 'rgba(0,0,0,.12)', 7) });
+      for (const [x, y, dx, dy] of [[0.12, 0.5, -0.08, -0.08], [0.2, 0.34, -0.05, -0.12], [0.4, 0.26, 0.0, -0.12], [0.6, 0.34, 0.07, -0.1], [0.66, 0.56, 0.12, 0.0], [0.55, 0.78, 0.1, 0.1], [0.18, 0.76, -0.1, 0.08]]) {
+        const g = c.createLinearGradient(x, y, x + dx, y + dy); g.addColorStop(0, '#d9cfb4'); g.addColorStop(1, '#6a5a3a'); c.fillStyle = g;
+        const nx = -dy, ny = dx; poly(c, [[x - nx * 0.4, y - ny * 0.4], [x + dx, y + dy], [x + nx * 0.4, y + ny * 0.4]]); c.fill(); c.strokeStyle = 'rgba(20,10,0,.85)'; c.lineWidth = 0.012; c.stroke();
+      }
+      // flank spikes
+      for (let x = 0.95; x < 2.5; x += 0.19) { const g = c.createLinearGradient(x, 1.62, x - 0.02, 1.8); g.addColorStop(0, '#6a5a3a'); g.addColorStop(1, '#e0d6bc'); c.fillStyle = g; poly(c, [[x - 0.05, 1.67], [x + 0.05, 1.67], [x - 0.02, 1.82]]); c.fill(); }
+      const body = [[0.7, 1.45], [0.85, 1.2], [1.2, 1.05], [1.7, 1.0], [2.1, 1.06], [2.4, 1.2], [2.55, 1.4], [2.45, 1.65], [2.1, 1.78], [1.5, 1.8], [0.95, 1.75], [0.72, 1.62]];
+      part(c, body, { ...hide, after: (cc, x0, y0, x1, y1) => {
+        // bony plates (osteoderms) in rows
+        const r = mulberry(77);
+        for (let row = 0; row < 3; row++) for (let x = 0.8 + (row & 1) * 0.12; x < 2.55; x += 0.24) {
+          const y = 1.1 + row * 0.2 + (r() - 0.5) * 0.02, w = 0.19, h = 0.15;
+          const g = cc.createLinearGradient(0, y - h / 2, 0, y + h / 2); g.addColorStop(0, '#d8c79a'); g.addColorStop(1, '#8a7650');
+          cc.fillStyle = g; cc.strokeStyle = 'rgba(25,15,5,.85)'; cc.lineWidth = 0.014;
+          cc.beginPath(); cc.ellipse(x, y, w / 2, h / 2, 0, 0, Math.PI * 2); cc.fill(); cc.stroke();
+          cc.fillStyle = 'rgba(255,255,255,.35)'; cc.beginPath(); cc.ellipse(x - 0.02, y - 0.03, 0.035, 0.02, 0, 0, Math.PI * 2); cc.fill();
+        }
+      } });
+      for (let x = 0.95; x < 2.4; x += 0.2) { const y = 1.02 + 0.1 * Math.pow((x - 1.6) / 0.9, 2); const g = c.createLinearGradient(x, y - 0.14, x, y); g.addColorStop(0, '#efe5c8'); g.addColorStop(1, '#8a7650'); c.fillStyle = g; poly(c, [[x - 0.06, y + 0.01], [x + 0.01, y - 0.13], [x + 0.07, y + 0.01]]); c.fill(); c.strokeStyle = 'rgba(25,15,5,.8)'; c.lineWidth = 0.012; c.stroke(); }
+      part(c, [[2.4, 1.35], [2.65, 1.3], [2.85, 1.38], [2.97, 1.52], [2.92, 1.66], [2.7, 1.72], [2.45, 1.68]], { ...hide, top: '#4a5c6d' });
+      for (const [x, y] of [[2.46, 1.32], [2.58, 1.28]]) { disc(c, x, y, 0.05); c.fillStyle = '#e0d4b0'; c.fill(); c.strokeStyle = 'rgba(25,15,5,.85)'; c.lineWidth = 0.014; c.stroke(); }
+      eye(c, 2.72, 1.44, 0.036, '#e9c04a'); line(c, [[2.95, 1.6], [2.8, 1.64], [2.62, 1.62]], 'rgba(10,3,0,.85)', 0.02);
+      part(c, leg(1.05), { ...hide, belly: null }); part(c, leg(2.15), { ...hide, belly: null });
+      for (const x of [1.12, 1.27, 1.42, 2.22, 2.37, 2.52]) claw(c, x, 1.95, 0.0, 0.04, 0.025);
+    },
+
+    /* ---------- Dilophosaurus (3x2): body low, neck and crested head raised at the right ---------- */
+    L(c) {
+      const skin = { top: '#3d2e52', mid: '#6d5a8a', bot: '#a897bd', belly: 'rgba(225,215,170,.5)',
+        tex: mix(scales(0.07, 'rgba(0,0,0,.12)', 61), speckles(110, 13, ['rgba(20,10,35,.28)', 'rgba(255,255,255,.08)'], 0.008, 0.02)) };
+      const leg = [[1.1, 1.3], [1.6, 1.25], [1.8, 1.5], [1.6, 1.75], [1.75, 1.9], [1.95, 1.97], [1.2, 1.97], [1.35, 1.9], [1.38, 1.7], [1.2, 1.5]];
+      c.save(); c.translate(-0.25, -0.03); part(c, leg, { ...skin, top: '#231a33', mid: '#43365a', bot: '#5e5074', belly: null }); c.restore();
+      part(c, [[0.02, 1.45], [0.4, 1.32], [0.8, 1.2], [1.1, 1.08], [1.5, 1.0], [1.9, 1.0], [2.1, 0.85], [2.2, 0.6], [2.3, 0.35], [2.4, 0.18], [2.65, 0.12], [2.9, 0.2], [2.98, 0.32], [2.95, 0.42], [2.75, 0.5], [2.55, 0.52], [2.5, 0.7], [2.55, 0.95], [2.5, 1.2], [2.3, 1.55], [1.9, 1.68], [1.4, 1.68], [1.1, 1.6], [0.8, 1.55], [0.4, 1.55], [0.1, 1.55]], skin);
+      part(c, leg, { ...skin, belly: null });
+      for (const [x, y, dx, dy] of [[1.88, 1.96, 0.12, 0.03], [1.68, 1.97, 0.1, 0.03], [1.5, 1.97, 0.1, 0.03]]) claw(c, x, y, dx, dy, 0.03);
+      part(c, [[2.25, 1.15], [2.45, 1.2], [2.58, 1.3], [2.66, 1.38], [2.58, 1.42], [2.48, 1.34], [2.3, 1.3]], { ...skin, belly: null });
+      claw(c, 2.64, 1.37, 0.09, 0.04, 0.018);
+      // twin crests
+      part(c, [[2.42, 0.2], [2.45, 0.06], [2.62, 0.0], [2.84, 0.04], [2.88, 0.14], [2.7, 0.13], [2.55, 0.2]], { top: '#ffb35c', mid: '#e0562a', bot: '#8e1f0e', tex: (cc, x0, y0, x1, y1) => { cc.strokeStyle = 'rgba(70,5,0,.5)'; cc.lineWidth = 0.012; for (let x = 2.5; x < 2.85; x += 0.06) { cc.beginPath(); cc.moveTo(x, y1); cc.lineTo(x + 0.02, y0); cc.stroke(); } } });
+      brow(c, [[2.42, 0.25], [2.52, 0.2], [2.64, 0.23]]); eye(c, 2.55, 0.3, 0.05, '#ffe14d');
+      c.fillStyle = '#120804'; disc(c, 2.92, 0.28, 0.013); c.fill();
+      line(c, [[2.95, 0.42], [2.8, 0.47], [2.62, 0.48], [2.5, 0.46]], 'rgba(10,3,0,.9)', 0.025);
+      teethRow(c, [[2.56, 0.47, 0.04], [2.63, 0.48, 0.04], [2.7, 0.48, 0.04], [2.77, 0.47, 0.04], [2.84, 0.45, 0.04]], 0.06, false);
+    },
+
+    /* ---------- Brachiosaurus (4x1): long neck to the right ---------- */
+    I(c) {
+      const skin = { top: '#1f5a54', mid: '#3f8f86', bot: '#8cc3b2', belly: 'rgba(225,235,190,.45)',
+        tex: mix(scales(0.07, 'rgba(0,0,0,.12)', 71), speckles(100, 17, ['rgba(0,40,35,.3)', 'rgba(255,255,255,.1)'], 0.008, 0.02)) };
+      const dark = { ...skin, top: '#123632', mid: '#245c55', bot: '#3d7a70', belly: null };
+      const leg = (x) => [[x, 0.62], [x + 0.36, 0.62], [x + 0.38, 0.85], [x + 0.44, 0.97], [x - 0.04, 0.98], [x, 0.85]];
+      part(c, leg(1.18), dark); part(c, leg(1.98), dark);
+      part(c, [[1.05, 0.45], [0.7, 0.5], [0.35, 0.58], [0.03, 0.72], [0.03, 0.78], [0.4, 0.7], [0.75, 0.66], [1.05, 0.62]], skin);
+      part(c, [[1.0, 0.42], [1.2, 0.28], [1.55, 0.25], [1.95, 0.27], [2.25, 0.38], [2.32, 0.55], [2.1, 0.7], [1.7, 0.74], [1.3, 0.74], [1.05, 0.62]], skin);
+      part(c, [[2.15, 0.34], [2.5, 0.26], [2.85, 0.2], [3.2, 0.14], [3.45, 0.1], [3.6, 0.07], [3.85, 0.1], [3.97, 0.17], [3.95, 0.26], [3.75, 0.28], [3.55, 0.26], [3.3, 0.3], [2.95, 0.38], [2.6, 0.48], [2.3, 0.6]], skin);
+      part(c, leg(1.05), { ...skin, belly: null }); part(c, leg(1.85), { ...skin, belly: null });
+      for (const x of [1.12, 1.26, 1.4, 1.92, 2.06, 2.2]) claw(c, x, 0.965, 0, 0.03, 0.025);
+      eye(c, 3.8, 0.16, 0.028, '#f4d86a'); c.fillStyle = '#071410'; disc(c, 3.93, 0.12, 0.01); c.fill();
+      line(c, [[3.96, 0.23], [3.85, 0.25], [3.75, 0.24]], 'rgba(10,3,0,.8)', 0.014);
+    },
+  };
+
+  function buildSprites() {
+    for (const k of KINDS) {
+      const bb = BB[k], cv = document.createElement('canvas');
+      cv.width = bb.w * SPR; cv.height = bb.h * SPR;
+      const c = cv.getContext('2d'); c.scale(SPR, SPR); c.lineCap = 'round'; c.lineJoin = 'round';
+      ART[k](c);
+      sprites[k] = cv;
+    }
+    window.DINO_SPRITES = sprites;      // exposed for debugging
   }
 
-  /** anatomical skin texture, drawn in the cell's local frame; periods fit the cell so neighbours tile seamlessly */
-  function texture(c, k, role, d, lj) {
-    c.strokeStyle = 'rgba(0,0,0,.17)'; c.lineWidth = 0.022;
-    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
-      c.beginPath(); c.arc(i * 0.5 + (j & 1 ? 0.25 : 0), j * 0.25 + 0.1, 0.17, 0.25, Math.PI - 0.25); c.stroke();
-    }
-    c.strokeStyle = 'rgba(255,255,255,.07)';
-    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
-      c.beginPath(); c.arc(i * 0.5 + (j & 1 ? 0.25 : 0), j * 0.25 + 0.085, 0.17, Math.PI + 0.4, Math.PI * 2 - 0.4); c.stroke();
-    }
-    if (!lj[2]) { const bg = c.createLinearGradient(0, 0.2, 0, 0.5); bg.addColorStop(0, 'rgba(255,238,190,0)'); bg.addColorStop(1, 'rgba(255,238,190,.34)'); c.fillStyle = bg; c.fillRect(-0.6, 0.2, 1.2, 0.35); }
-    if (!lj[0]) { c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(-0.6, -0.55, 1.2, 0.17); }
-    if (k === 'Z') {
-      c.fillStyle = 'rgba(35,14,0,.42)';
-      for (let i = -2; i <= 3; i++) { const x = i * 0.5 - 0.2; poly(c, [[x - 0.1, -0.5], [x + 0.03, -0.5], [x + 0.25, 0.5], [x + 0.12, 0.5]]); c.fill(); }
-    } else if (k === 'I') {
-      c.fillStyle = 'rgba(255,255,255,.2)'; disc(c, -0.2, -0.12, 0.09); c.fill(); disc(c, 0.26, 0.08, 0.07); c.fill(); disc(c, 0.0, 0.24, 0.06); c.fill();
-      c.fillStyle = 'rgba(0,50,60,.25)'; disc(c, 0.12, -0.2, 0.06); c.fill(); disc(c, -0.3, 0.2, 0.05); c.fill();
-    } else if (k === 'T') {
-      c.fillStyle = 'rgba(0,0,0,.15)'; for (let i = -2; i <= 2; i++) c.fillRect(i * 0.25 - 0.03, -0.5, 0.06, 0.55);
-    } else if (k === 'L') {
-      c.fillStyle = 'rgba(255,255,255,.1)'; for (let i = -2; i <= 2; i++) c.fillRect(-0.5, i * 0.25 - 0.02, 1, 0.04);
-    } else if (k === 'O') {
-      c.fillStyle = 'rgba(80,50,0,.16)'; for (let i = -2; i <= 2; i++) disc(c, i * 0.25, 0.05, 0.05), c.fill();
-    }
-  }
-
-  function decorate(c, k, role, d) {
-    const A = d.accent;
-    c.lineJoin = 'round';
-    switch (role) {
-      case 'head': case 'horn': {
-        if (k === 'T') {
-          eye(c, 0.1, -0.14, 0.1, '#ffc21a');
-          c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 0.045; c.beginPath(); c.moveTo(0.46, 0.1); c.lineTo(-0.15, 0.13); c.stroke();
-          teeth(c, -0.02, 0.44, 0.1, 4, 0.13);
-          c.fillStyle = '#000'; disc(c, 0.38, -0.2, 0.028); c.fill();
-          c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 0.045; c.beginPath(); c.moveTo(-0.05, -0.3); c.lineTo(0.28, -0.24); c.stroke();
-        } else if (k === 'Z') {
-          eye(c, 0.12, -0.12, 0.09, '#ff3b2f');
-          c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 0.04; c.beginPath(); c.moveTo(0.46, 0.12); c.lineTo(-0.1, 0.16); c.stroke();
-          teeth(c, 0.0, 0.44, 0.12, 5, 0.14);
-          c.fillStyle = '#000'; disc(c, 0.4, -0.18, 0.025); c.fill();
-        } else if (k === 'L') {
-          c.fillStyle = A; c.strokeStyle = 'rgba(0,0,0,.65)'; c.lineWidth = 0.035;
-          c.beginPath(); c.ellipse(-0.08, -0.34, 0.34, 0.12, -0.12, 0, Math.PI * 2); c.fill(); c.stroke();
-          c.fillStyle = shade(A, -0.3); c.beginPath(); c.ellipse(-0.05, -0.18, 0.26, 0.06, -0.12, 0, Math.PI * 2); c.fill();
-          eye(c, 0.16, 0.0, 0.09, '#ffe14d');
-          c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 0.04; c.beginPath(); c.moveTo(0.46, 0.22); c.lineTo(0.0, 0.24); c.stroke();
-          teeth(c, 0.12, 0.44, 0.22, 3, 0.1);
-          c.fillStyle = '#000'; disc(c, 0.4, -0.04, 0.025); c.fill();
-        } else if (k === 'I') {
-          eye(c, 0.14, -0.06, 0.085, '#fff2a0');
-          c.fillStyle = '#000'; disc(c, 0.4, -0.1, 0.022); c.fill();
-          c.strokeStyle = 'rgba(0,0,0,.65)'; c.lineWidth = 0.035; c.beginPath(); c.arc(0.28, 0.02, 0.14, 0.2, 1.2); c.stroke();
-        } else if (k === 'S') {
-          eye(c, 0.08, -0.12, 0.09, '#ffd34d');
-          c.fillStyle = shade(d.color, -0.5); poly(c, [[0.3, 0.02], [0.5, 0.12], [0.3, 0.32]]); c.fill();
-          c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 0.03; c.beginPath(); c.moveTo(0.46, 0.14); c.lineTo(-0.1, 0.16); c.stroke();
-        } else if (k === 'J') {
-          eye(c, 0.1, -0.1, 0.09, '#ffd34d');
-          c.fillStyle = A; c.strokeStyle = 'rgba(0,0,0,.65)'; c.lineWidth = 0.03;
-          for (const [x, y] of [[-0.2, -0.33], [0.05, -0.36], [0.28, -0.3]]) { disc(c, x, y, 0.075); c.fill(); c.stroke(); }
-          c.fillStyle = shade(d.color, -0.5); poly(c, [[0.28, 0.06], [0.5, 0.16], [0.3, 0.32]]); c.fill();
-        } else { // Triceratops
-          c.fillStyle = '#f6ecd0'; c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 0.035;
-          poly(c, [[-0.02, -0.12], [0.2, -0.5], [0.34, -0.1]]); c.fill(); c.stroke();
-          poly(c, [[0.32, -0.02], [0.5, -0.3], [0.5, 0.02]]); c.fill(); c.stroke();
-          eye(c, 0.0, 0.1, 0.09, '#ffc21a');
-          c.fillStyle = '#e9c46a'; poly(c, [[0.3, 0.15], [0.5, 0.2], [0.44, 0.46], [0.26, 0.4]]); c.fill(); c.stroke();
-        }
-        break;
-      }
-      case 'frill': {
-        c.fillStyle = A; c.strokeStyle = 'rgba(0,0,0,.65)'; c.lineWidth = 0.03;
-        for (let i = 0; i < 4; i++) { disc(c, -0.375 + i * 0.25, -0.37, 0.115); c.fill(); c.stroke(); }
-        const fg = c.createRadialGradient(0.05, -0.1, 0.02, 0.05, -0.1, 0.34); fg.addColorStop(0, 'rgba(200,50,35,.7)'); fg.addColorStop(1, 'rgba(200,50,35,0)');
-        c.fillStyle = fg; c.fillRect(-0.5, -0.5, 1, 0.9);
-        break;
-      }
-      case 'plate': {
-        const pg = c.createLinearGradient(0, -0.5, 0, -0.1); pg.addColorStop(0, shade(A, 0.35)); pg.addColorStop(1, shade(A, -0.15));
-        c.fillStyle = pg; c.strokeStyle = 'rgba(0,0,0,.75)'; c.lineWidth = 0.04;
-        poly(c, [[-0.38, -0.08], [-0.08, -0.5], [0.38, -0.08]]); c.fill(); c.stroke();
-        c.strokeStyle = 'rgba(120,40,0,.6)'; c.lineWidth = 0.025; c.beginPath(); c.moveTo(-0.06, -0.42); c.lineTo(-0.02, -0.1); c.moveTo(-0.2, -0.22); c.lineTo(-0.04, -0.3); c.stroke();
-        break;
-      }
-      case 'tail': {
-        if (k === 'S') {
-          c.fillStyle = A; c.strokeStyle = 'rgba(0,0,0,.75)'; c.lineWidth = 0.035;
-          poly(c, [[-0.1, -0.12], [0.12, -0.5], [0.34, -0.12]]); c.fill(); c.stroke();
-          c.fillStyle = '#f6ecd0'; poly(c, [[-0.42, -0.1], [-0.3, -0.44], [-0.16, -0.1]]); c.fill(); c.stroke();
-          poly(c, [[-0.46, 0.08], [-0.52, 0.0], [-0.2, 0.0]]); c.fill();
-        }
-        break;
-      }
-      case 'leg': {
-        const lg = c.createLinearGradient(-0.2, 0, 0.2, 0); lg.addColorStop(0, shade(d.color, -0.2)); lg.addColorStop(1, shade(d.color, -0.55));
-        c.fillStyle = lg; c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 0.04;
-        c.beginPath(); rrect(c, -0.2, 0.0, 0.4, 0.42, [0.09, 0.09, 0.09, 0.09]); c.fill(); c.stroke();
-        c.fillStyle = '#f3ead0'; c.lineWidth = 0.02;
-        for (const x of [-0.13, 0, 0.13]) { poly(c, [[x - 0.05, 0.4], [x + 0.05, 0.4], [x, 0.5]]); c.fill(); }
-        break;
-      }
-      case 'club': {
-        const cg = c.createRadialGradient(-0.27, -0.1, 0.03, -0.2, 0, 0.32); cg.addColorStop(0, shade(d.color, 0.3)); cg.addColorStop(1, shade(d.color, -0.45));
-        c.fillStyle = cg; c.strokeStyle = 'rgba(0,0,0,.75)'; c.lineWidth = 0.04;
-        disc(c, -0.2, 0, 0.3); c.fill(); c.stroke();
-        c.fillStyle = A;
-        poly(c, [[-0.33, -0.25], [-0.2, -0.5], [-0.07, -0.25]]); c.fill(); c.stroke();
-        poly(c, [[-0.33, 0.25], [-0.2, 0.5], [-0.07, 0.25]]); c.fill(); c.stroke();
-        break;
-      }
-      case 'armor': {
-        c.strokeStyle = 'rgba(0,0,0,.65)'; c.lineWidth = 0.03;
-        for (const [x, y] of [[-0.27, -0.2], [0.13, -0.26], [-0.07, 0.1], [0.3, 0.12], [-0.32, 0.3]]) {
-          const sg = c.createRadialGradient(x - 0.03, y - 0.03, 0.01, x, y, 0.11); sg.addColorStop(0, '#ffffff'); sg.addColorStop(1, shade(A, -0.4));
-          c.fillStyle = sg; disc(c, x, y, 0.1); c.fill(); c.stroke();
-        }
-        break;
-      }
-      default: break;
-    }
-  }
-
+  const fx = document.createElement('canvas'); fx.width = fx.height = SPR;
+  const fxc = fx.getContext('2d');
   const NO_OPT = { ghost: false, white: 0, heat: 0, alpha: 1 };
   /**
-   * c, x,y = top-left px, s = size, k = dino kind, role, r = quarter-turns,
-   * join = [up,right,down,left] in WORLD space: neighbour belongs to same dinosaur
+   * Draw one cell = one slice of the dinosaur sprite.
+   * mx,my = slice position inside the sprite, r = quarter turns,
+   * join = [up,right,down,left] in WORLD space (neighbour is the same dinosaur; used for the ghost outline).
    */
-  function drawCell(c, x, y, s, k, role, r, join, o) {
+  function drawCell(c, x, y, s, k, mx, my, r, join, o) {
     o = o || NO_OPT;
-    const d = PIECES[k], lj = [join ? join[r % 4] : false, join ? join[(1 + r) % 4] : false, join ? join[(2 + r) % 4] : false, join ? join[(3 + r) % 4] : false];
-    const g = bodyGeom(k, role, lj);
+    const spr = sprites[k]; if (!spr) return;
     c.save();
-    c.translate(x + s / 2, y + s / 2); c.rotate(r * Math.PI / 2); c.scale(s, s);
+    c.translate(x + s / 2, y + s / 2); c.rotate(r * Math.PI / 2);
     if (o.alpha < 1) c.globalAlpha = o.alpha;
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
     if (o.ghost) {
-      bodyPath(c, g); c.fillStyle = rgba(d.color, 0.13); c.fill();
-      bodyStroke(c, g, lj); c.strokeStyle = rgba(d.color, 0.85); c.lineWidth = 0.07; c.lineCap = 'round'; c.stroke();
-      c.restore(); return;
+      c.globalAlpha = 0.3 * o.alpha; c.drawImage(spr, mx * SPR, my * SPR, SPR, SPR, -s / 2, -s / 2, s, s); c.globalAlpha = o.alpha;
+      c.strokeStyle = rgba(PIECES[k].color, 0.8); c.lineWidth = Math.max(1.5, s * 0.06); c.lineCap = 'round'; c.beginPath();
+      const h = s / 2 - c.lineWidth / 2;
+      for (let i = 0; i < 4; i++) {
+        if (join && join[(i + r) % 4]) continue;
+        if (i === 0) { c.moveTo(-h, -h); c.lineTo(h, -h); } else if (i === 1) { c.moveTo(h, -h); c.lineTo(h, h); } else if (i === 2) { c.moveTo(h, h); c.lineTo(-h, h); } else { c.moveTo(-h, h); c.lineTo(-h, -h); }
+      }
+      c.stroke();
+    } else if (o.white > 0 || o.heat > 0) {
+      c.fillStyle = rgba(PIECES[k].color, 0.16); c.fillRect(-s / 2, -s / 2, s, s);
+      fxc.globalCompositeOperation = 'source-over'; fxc.clearRect(0, 0, SPR, SPR);
+      fxc.drawImage(spr, mx * SPR, my * SPR, SPR, SPR, 0, 0, SPR, SPR);
+      fxc.globalCompositeOperation = 'source-atop';
+      if (o.heat > 0) { fxc.fillStyle = `rgba(255,${Math.round(150 - 80 * o.heat)},20,${0.75 * o.heat})`; fxc.fillRect(0, 0, SPR, SPR); }
+      if (o.white > 0) { fxc.fillStyle = `rgba(255,255,255,${o.white})`; fxc.fillRect(0, 0, SPR, SPR); }
+      fxc.globalCompositeOperation = 'source-over';
+      c.drawImage(fx, -s / 2, -s / 2, s, s);
+    } else {
+      c.fillStyle = rgba(PIECES[k].color, 0.16); c.fillRect(-s / 2, -s / 2, s, s);
+      const e = 0.4, f = e / s * SPR;          // tiny overlap hides hairline seams between neighbouring slices
+      c.drawImage(spr, mx * SPR - f, my * SPR - f, SPR + 2 * f, SPR + 2 * f, -s / 2 - e, -s / 2 - e, s + 2 * e, s + 2 * e);
     }
-    // world-space light direction expressed in the local frame
-    const ux = -Math.sin(r * Math.PI / 2), uy = -Math.cos(r * Math.PI / 2);
-    const wTop = join && join[0], wBot = join && join[2];
-    bodyPath(c, g);
-    const gr = c.createLinearGradient(ux * 0.6, uy * 0.6, -ux * 0.6, -uy * 0.6);
-    gr.addColorStop(0, wTop ? d.color : shade(d.color, 0.32)); gr.addColorStop(0.45, d.color); gr.addColorStop(1, wBot ? d.color : shade(d.color, -0.45));
-    c.fillStyle = gr; c.fill();
-    c.save(); c.clip();
-    texture(c, k, role, d, lj);
-    c.rotate(-r * Math.PI / 2);                       // world-space sheen & shadow
-    if (!wTop) { const sg = c.createLinearGradient(0, -0.5, 0, -0.05); sg.addColorStop(0, 'rgba(255,255,255,.3)'); sg.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = sg; c.fillRect(-0.7, -0.7, 1.4, 0.7); }
-    if (!wBot) { const sg = c.createLinearGradient(0, 0.1, 0, 0.5); sg.addColorStop(0, 'rgba(0,0,0,0)'); sg.addColorStop(1, 'rgba(0,0,0,.3)'); c.fillStyle = sg; c.fillRect(-0.7, 0.1, 1.4, 0.7); }
-    c.restore();
-    bodyStroke(c, g, lj); c.lineWidth = 0.05; c.strokeStyle = 'rgba(8,6,2,.78)'; c.lineCap = 'round'; c.stroke();
-    decorate(c, k, role, d);
-    if (o.heat > 0) { bodyPath(c, g); c.fillStyle = `rgba(255,${Math.round(150 - 80 * o.heat)},20,${0.7 * o.heat})`; c.fill(); }
-    if (o.white > 0) { bodyPath(c, g); c.fillStyle = `rgba(255,255,255,${o.white})`; c.fill(); }
     c.restore();
   }
 
@@ -527,7 +604,7 @@
     state = 'over'; stopMusic();
     if (score > best) { best = score; try { localStorage.setItem('dinotetris.best', String(best)); } catch (e) { /* ignore */ } }
     hud(); sfx.over();
-    showOverlay('ДИНОЗАВРЫ СБЕЖАЛИ!', `Счёт: ${score}\nЛиний: ${lines} · Уровень: ${level}${score && score >= best ? '\nНовый рекорд!' : ''}`, 'Играть снова');
+    showOverlay('THE DINOSAURS ESCAPED!', `Score: ${score}\nLines: ${lines} · Level: ${level}${score && score >= best ? '\nNew record!' : ''}`, 'Play again');
   }
 
   function afterMove() {
@@ -542,7 +619,7 @@
   function rotate(dir) {
     if (!cur || cur.k === 'O') return;
     const d = PIECES[cur.k], N = d.N;
-    const rotated = cur.minos.map((m) => (dir > 0 ? { x: N - 1 - m.y, y: m.x, role: m.role } : { x: m.y, y: N - 1 - m.x, role: m.role }));
+    const rotated = cur.minos.map((m) => (dir > 0 ? { x: N - 1 - m.y, y: m.x, mx: m.mx, my: m.my } : { x: m.y, y: N - 1 - m.x, mx: m.mx, my: m.my }));
     const from = (d.s0 + cur.rot) % 4, to = (d.s0 + cur.rot + dir + 4) % 4;
     const table = cur.k === 'I' ? KICKS_I : KICKS_JLSTZ;
     for (const [kx, ky] of table[from + '>' + to]) {
@@ -577,7 +654,7 @@
     for (const m of c.minos) {
       const bx = c.x + m.x, by = c.y + m.y;
       if (by >= HIDDEN) allHidden = false;
-      if (by >= 0) board[by][bx] = { k: c.k, role: m.role, r: c.rot, id: c.id, f: now };
+      if (by >= 0) board[by][bx] = { k: c.k, mx: m.mx, my: m.my, r: c.rot, id: c.id, f: now };
       const px = (bx + 0.5) * cs, py = (by - HIDDEN + 1) * cs;
       burst(px, py - cs * 0.5, PIECES[c.k].color, 2, cs * 2.4);
       if (!c.minos.some((o) => o.x === m.x && o.y === m.y + 1)) dust(px, py, fromHard ? 3 : 2);   // dust only under the feet
@@ -595,13 +672,13 @@
       if (n === 4) { if (b2b) pts = Math.floor(pts * 1.5); b2b = true; } else b2b = false;
       pts += combo > 0 ? 50 * combo * level : 0;
       score += pts; lines += n;
-      if (n === 4) floatText('ТЕТРИС! МЕТЕОРИТНЫЙ ДОЖДЬ!', '#ff9d3c', 1.0);
-      else floatText(['', 'ОДИНОЧНАЯ', 'ДВОЙНАЯ', 'ТРОЙНАЯ'][n], '#ffd35a');
-      if (n === 4 && b2b && pts > 0) floatText('ПОДРЯД ×1.5', '#9ff0b0', 0.8);
-      if (combo > 0) floatText(`КОМБО ×${combo}`, '#8fd3ff', 0.8);
+      if (n === 4) floatText('TETRIS! METEOR SHOWER!', '#ff9d3c', 1.0);
+      else floatText(['', 'SINGLE', 'DOUBLE', 'TRIPLE'][n], '#ffd35a');
+      if (n === 4 && b2b && pts > 0) floatText('BACK-TO-BACK ×1.5', '#9ff0b0', 0.8);
+      if (combo > 0) floatText(`COMBO ×${combo}`, '#8fd3ff', 0.8);
       sfx.clear(n);
       const newLevel = Math.floor(lines / 10) + 1;
-      if (newLevel > level) { level = newLevel; floatText(`УРОВЕНЬ ${level}`, '#ffffff', 0.9); setTimeout(sfx.level, 700); }
+      if (newLevel > level) { level = newLevel; floatText(`LEVEL ${level}`, '#ffffff', 0.9); setTimeout(sfx.level, 700); }
       startMeteors(full);
     } else combo = -1;
     if (score > best) best = score;
@@ -683,7 +760,7 @@
   }
 
   function togglePause() {
-    if (state === 'playing') { state = 'paused'; stopMusic(); showOverlay('ПАУЗА', 'Динозавры отдыхают…', 'Продолжить'); }
+    if (state === 'playing') { state = 'paused'; stopMusic(); showOverlay('PAUSED', 'The dinosaurs are resting…', 'Resume'); }
     else if (state === 'paused') { state = 'playing'; hideOverlay(); startMusic(false); }
   }
 
@@ -778,12 +855,10 @@
 
   function joinFor(set, x, y) { return [set.has(x + ',' + (y - 1)), set.has((x + 1) + ',' + y), set.has(x + ',' + (y + 1)), set.has((x - 1) + ',' + y)]; }
   function drawPiecePreview(c, k, cxm, cym, s, dim) {
-    const d = PIECES[k], set = new Set(d.m.map(([x, y]) => x + ',' + y));
-    let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
-    for (const [x, y] of d.m) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-    const w = (x1 - x0 + 1) * s, h = (y1 - y0 + 1) * s;
+    const bb = BB[k], w = bb.w * s, h = bb.h * s;
     c.save(); if (dim) c.globalAlpha = 0.35;
-    for (const [x, y, role] of d.m) drawCell(c, cxm - w / 2 + (x - x0) * s, cym - h / 2 + (y - y0) * s, s, k, role, 0, joinFor(set, x, y));
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+    c.drawImage(sprites[k], cxm - w / 2, cym - h / 2, w, h);
     c.restore();
   }
   function drawPreviews() {
@@ -862,18 +937,18 @@
         }
         const id = cell.id, up = board[r - 1] && board[r - 1][col], dn = board[r + 1] && board[r + 1][col];
         const join = [!!up && up.id === id, !!board[r][col + 1] && board[r][col + 1].id === id, !!dn && dn.id === id, !!board[r][col - 1] && board[r][col - 1].id === id];
-        drawCell(c, col * cs, (r - HIDDEN) * cs, cs, cell.k, cell.role, cell.r, join, setOpt(false, Math.max(0, 1 - (now - cell.f) / 240) * 0.65, heat, alpha));
+        drawCell(c, col * cs, (r - HIDDEN) * cs, cs, cell.k, cell.mx, cell.my, cell.r, join, setOpt(false, Math.max(0, 1 - (now - cell.f) / 240) * 0.65, heat, alpha));
       }
       // ghost + active piece
       if (cur) {
         const set = new Set(cur.minos.map((m) => m.x + ',' + m.y)), gy = ghostY();
         for (const m of cur.minos) {
           const by = gy + m.y - HIDDEN; if (by < 0) continue;
-          drawCell(c, (cur.x + m.x) * cs, by * cs, cs, cur.k, m.role, cur.rot, joinFor(set, m.x, m.y), setOpt(true, 0, 0, 1));
+          drawCell(c, (cur.x + m.x) * cs, by * cs, cs, cur.k, m.mx, m.my, cur.rot, joinFor(set, m.x, m.y), setOpt(true, 0, 0, 1));
         }
         for (const m of cur.minos) {
           const by = cur.y + m.y - HIDDEN; if (by < -1) continue;
-          drawCell(c, (cur.x + m.x) * cs, by * cs, cs, cur.k, m.role, cur.rot, joinFor(set, m.x, m.y), setOpt(false, 0, 0, 1));
+          drawCell(c, (cur.x + m.x) * cs, by * cs, cs, cur.k, m.mx, m.my, cur.rot, joinFor(set, m.x, m.y), setOpt(false, 0, 0, 1));
         }
       }
     }
@@ -1080,8 +1155,9 @@
   addEventListener('resize', relayout); addEventListener('orientationchange', relayout);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', relayout);
   board = newBoard(); queue = []; score = 0; level = 1; lines = 0; hud();
+  buildSprites();
   layout();
-  showOverlay('DINO TETRIS', 'Семь динозавров падают с неба.\nСобирай ряды — метеориты сметут их!', 'Начать игру');
+  showOverlay('DINO TETRIS', 'Seven dinosaurs fall from the sky.\nClear rows — meteors will wipe them out!', 'Start game');
   requestAnimationFrame(frame);
   const boot = document.getElementById('boot'); if (boot) boot.remove();
 })();
