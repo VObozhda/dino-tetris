@@ -737,6 +737,7 @@
   let compact = false;
   function layout() {
     dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    if (innerWidth < 1 || innerHeight < 1) { setTimeout(layout, 200); return; }   // some in-app browsers report 0 at start
     const root = document.documentElement, app = document.querySelector('.app');
     const touch = matchMedia('(pointer: coarse)').matches, landscape = innerWidth > innerHeight;
     const grid = !landscape && innerWidth <= 900;              // portrait phone / small tablet
@@ -845,7 +846,7 @@
     c.clearRect(0, 0, W, H);
     c.save();
     if (shake > 0) c.translate((Math.random() - 0.5) * shake * cs * 0.4, (Math.random() - 0.5) * shake * cs * 0.4);
-    if (boardBg) c.drawImage(boardBg, 0, 0, W, H);
+    if (boardBg && boardBg.width && boardBg.height) c.drawImage(boardBg, 0, 0, W, H);
 
     if (board) {
       // locked dinosaurs (cells glued to their own kind)
@@ -959,7 +960,8 @@
     c.restore();
   }
   function drawBgStatic() {
-    const w = innerWidth, h = innerHeight; bgDpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = innerWidth, h = innerHeight; bgDpr = Math.min(window.devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 1.5 : 2);
+    if (w < 1 || h < 1) { bgStatic = null; return; }
     bgCv.width = Math.round(w * bgDpr); bgCv.height = Math.round(h * bgDpr);
     const off = document.createElement('canvas'); off.width = bgCv.width; off.height = bgCv.height;
     const c = off.getContext('2d'); c.scale(bgDpr, bgDpr);
@@ -992,7 +994,7 @@
     fireflies = Array.from({ length: 34 }, () => ({ x: rnd() * w, y: h * (0.35 + rnd() * 0.6), ph: rnd() * 6, sp: 0.2 + rnd() * 0.5, r: 0.8 + rnd() * 1.4 }));
   }
   function drawBgFrame(ts) {
-    const c = bgCv.getContext('2d'); if (!bgStatic) return;
+    const c = bgCv.getContext('2d'); if (!bgStatic || !bgStatic.width) return;
     c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(bgStatic, 0, 0);
     c.setTransform(bgDpr, 0, 0, bgDpr, 0, 0);
     const t = ts / 1000;
@@ -1079,4 +1081,5 @@
   layout();
   showOverlay('DINO TETRIS', 'Семь динозавров падают с неба.\nСобирай ряды — метеориты сметут их!', 'Начать игру');
   requestAnimationFrame(frame);
+  const boot = document.getElementById('boot'); if (boot) boot.remove();
 })();

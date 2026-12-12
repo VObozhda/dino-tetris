@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Dino Tetris — Jurassic Blocks</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🦖%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
+<style>html,body{margin:0;background:#020807;color:#f1e8cf}#boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font:700 18px sans-serif;letter-spacing:3px;color:#f2a30f}</style>
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
+<div id="boot">Загрузка…</div>
 <canvas id="bg" aria-hidden="true"></canvas>
 <div class="fog" aria-hidden="true"></div>
 <div class="fog f2" aria-hidden="true"></div>
@@ -78,6 +80,27 @@
   </nav>
 </main>
 <noscript>Для игры нужен JavaScript.</noscript>
-<script src="game.js"></script>
+<script>
+/* on-screen error report (helps debugging on phones) */
+window.addEventListener('error', function (e) {
+  var d = document.getElementById('err');
+  if (!d) { d = document.createElement('pre'); d.id = 'err';
+    d.style.cssText = 'position:fixed;z-index:99;left:0;right:0;top:0;margin:0;padding:8px;background:#5a0000;color:#fff;font:12px monospace;white-space:pre-wrap';
+    document.body.appendChild(d); }
+  d.textContent += (e.message || 'error') + ' @' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ':' + e.colno + '\n';
+});
+/* let the browser paint first, then load the game */
+(function () {
+  var loaded = false;
+  function load() {
+    if (loaded) return; loaded = true;
+    var s = document.createElement('script'); s.src = 'game.js?v=3';
+    s.onerror = function () { document.getElementById('boot').textContent = 'Не удалось загрузить game.js'; };
+    document.body.appendChild(s);
+  }
+  if (window.requestAnimationFrame) requestAnimationFrame(function () { setTimeout(load, 30); });
+  setTimeout(load, 600);
+})();
+</script>
 </body>
 </html>

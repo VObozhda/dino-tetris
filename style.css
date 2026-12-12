@@ -106,3 +106,10 @@ html.grid .p-hold { grid-area: hold; }
 html.grid .stats { grid-area: stats; display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; align-content: center; }
 html.grid .p-next { grid-area: next; }
 html.grid .boardwrap { grid-area: board; justify-self: center; }
+
+/* phones: drop GPU-heavy effects (blur, animated glow, full-screen drifting fog) */
+html.touch .panel { backdrop-filter: none; -webkit-backdrop-filter: none; }
+html.touch .overlay { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(1, 8, 5, .86); }
+html.touch .boardwrap { animation: none; }
+html.touch .fog { display: none; }
+html.touch .title h1 { filter: none; text-shadow: 0 2px 0 #000; }
