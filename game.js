@@ -743,12 +743,14 @@
     const grid = !landscape && innerWidth <= 900;              // portrait phone / small tablet
     const short = innerHeight <= 520;                          // phone held sideways
     compact = grid || (touch && short);
-    const flags = { touch, grid, compact, short, float: touch && short && landscape };
-    for (const k in flags) root.classList.toggle(k, !!flags[k]);
+    const tiny = grid && innerWidth < 380;
+    const flags = { touch, grid, compact, short, tiny, float: touch && short && landscape };
+    for (const k in flags) root.classList.toggle('is-' + k, !!flags[k]);
 
     // preview canvases first: their size changes the height of the panels we measure below
-    sizeCanvas(holdCv, hctx, compact ? 84 : 130, compact ? 44 : 70);
-    sizeCanvas(nextCv, nctx, compact ? 84 : 130, compact ? 80 : 5 * 62);
+    const pvW = tiny ? 62 : compact ? 84 : 130;
+    sizeCanvas(holdCv, hctx, pvW, compact ? 44 : 70);
+    sizeCanvas(nextCv, nctx, pvW, compact ? 80 : 5 * 62);
 
     // measure what is really left for the board
     const cstyle = getComputedStyle(app), padV = parseFloat(cstyle.paddingTop) + parseFloat(cstyle.paddingBottom), padH = parseFloat(cstyle.paddingLeft) + parseFloat(cstyle.paddingRight);

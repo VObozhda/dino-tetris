@@ -72,44 +72,52 @@ button { font: inherit; cursor: pointer; }
 /* ---- adaptive layouts: classes on <html> are set by game.js (touch, grid, compact, short, float) ---- */
 .app { height: 100vh; height: 100dvh;
   padding: calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left)); }
-html.touch .help { display: none; }
-html.touch .touch { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; width: min(100%, 520px); flex: none; }
-html.touch .touch button { height: 48px; padding: 0; font-size: 18px; font-weight: 700; color: #ffe9b0; background: rgba(8, 22, 15, .92);
+html.is-touch .help { display: none; }
+html.is-touch .touch { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; width: min(100%, 520px); flex: none; }
+html.is-touch .touch button { height: 48px; padding: 0; font-size: 18px; font-weight: 700; color: #ffe9b0; background: rgba(8, 22, 15, .92);
   border: 2px solid var(--amber-d); border-radius: 10px; touch-action: none; }
-html.touch .touch button:active { background: var(--amber-d); }
-html.touch .touch button[data-act=hold] { font-size: 11px; }
-html.short .title { display: none; }
+html.is-touch .touch button:active { background: var(--amber-d); }
+html.is-touch .touch button[data-act=hold] { font-size: 11px; }
+html.is-short .title { display: none; }
 
-html.compact .side { width: 112px; gap: 6px; }
-html.compact .cur, html.compact .help { display: none; }
-html.compact .panel { padding: 6px 8px; }
-html.compact .panel h2 { margin-bottom: 3px; font-size: 9px; letter-spacing: 2px; }
-html.compact .panel::before, html.compact .panel::after { display: none; }
-html.compact .stat { padding: 2px 0; }
-html.compact .stat span { font-size: 9px; letter-spacing: 1px; }
-html.compact .stat b { font-size: 15px; }
+html.is-compact .side { width: 112px; gap: 6px; }
+html.is-compact .cur, html.is-compact .help { display: none; }
+html.is-compact .panel { padding: 6px 8px; }
+html.is-compact .panel h2 { margin-bottom: 3px; font-size: 9px; letter-spacing: 2px; }
+html.is-compact .panel::before, html.is-compact .panel::after { display: none; }
+html.is-compact .stat { padding: 2px 0; }
+html.is-compact .stat span { font-size: 9px; letter-spacing: 1px; }
+html.is-compact .stat b { font-size: 15px; }
 
 /* phone in landscape: controls float in the bottom corners, outside the playfield */
-html.float .touch { position: fixed; left: 0; right: 0; bottom: calc(6px + env(safe-area-inset-bottom)); width: auto; display: flex; gap: 6px;
+html.is-float .touch { position: fixed; left: 0; right: 0; bottom: calc(6px + env(safe-area-inset-bottom)); width: auto; display: flex; gap: 6px;
   padding: 0 calc(8px + env(safe-area-inset-right)) 0 calc(8px + env(safe-area-inset-left)); pointer-events: none; z-index: 10; }
-html.float .touch button { width: 54px; height: 46px; pointer-events: auto; }
-html.float .touch button:nth-child(4) { margin-left: auto; }
+html.is-float .touch button { width: clamp(40px, 7.5vw, 54px); height: 46px; pointer-events: auto; font-size: 16px; }
+html.is-float .touch button:nth-child(4) { margin-left: auto; }
 
 /* portrait phone / small tablet: [hold | stats | next] on top, board below, controls under the board */
-html.grid .title h1 { font-size: 24px; letter-spacing: 4px; margin: 0; }
-html.grid .title p, html.grid .hazard { display: none; }
-html.grid .app { gap: 6px; justify-content: flex-start; }
-html.grid .game { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "hold stats next" "board board board";
+html.is-grid .title h1 { font-size: 24px; letter-spacing: 4px; margin: 0; }
+html.is-grid .title p, html.is-grid .hazard { display: none; }
+html.is-grid .app { gap: 6px; justify-content: flex-start; }
+html.is-grid .game { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "hold stats next" "board board board";
   gap: 6px; width: 100%; align-items: stretch; }
-html.grid .side { display: contents; }
-html.grid .p-hold { grid-area: hold; }
-html.grid .stats { grid-area: stats; display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; align-content: center; }
-html.grid .p-next { grid-area: next; }
-html.grid .boardwrap { grid-area: board; justify-self: center; }
+html.is-grid .side { display: contents; }
+html.is-grid .p-hold { grid-area: hold; }
+html.is-grid .stats { grid-area: stats; display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; align-content: center; }
+html.is-grid .p-next { grid-area: next; }
+html.is-grid .boardwrap { grid-area: board; justify-self: center; }
 
 /* phones: drop GPU-heavy effects (blur, animated glow, full-screen drifting fog) */
-html.touch .panel { backdrop-filter: none; -webkit-backdrop-filter: none; }
-html.touch .overlay { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(1, 8, 5, .86); }
-html.touch .boardwrap { animation: none; }
-html.touch .fog { display: none; }
-html.touch .title h1 { filter: none; text-shadow: 0 2px 0 #000; }
+html.is-touch .panel { backdrop-filter: none; -webkit-backdrop-filter: none; }
+html.is-touch .overlay { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(1, 8, 5, .86); }
+html.is-touch .boardwrap { animation: none; }
+html.is-touch .fog { display: none; }
+html.is-touch .title h1 { filter: drop-shadow(0 2px 0 #000); }
+
+/* very narrow portrait screens (<380px): single-column stats so nothing spills over the neighbours */
+html.is-tiny .stats { grid-template-columns: 1fr; gap: 0; }
+html.is-tiny .stat { padding: 1px 0; }
+html.is-tiny .stat span { font-size: 8px; letter-spacing: 0; }
+html.is-tiny .stat b { font-size: 13px; }
+html.is-tiny .panel { padding: 5px 6px; }
+html.is-tiny .title h1 { font-size: 20px; letter-spacing: 3px; }
