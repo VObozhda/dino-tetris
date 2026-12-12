@@ -14,14 +14,14 @@
 
   /* ---------- Dinosaurs (spawn-orientation minos: [x, y, role]) ---------- */
   const PIECES = {
-    I: { name: 'Brachiosaurus',  color: '#3f8f86', accent: '#aef5e6', N: 4, s0: 0, m: [[0,1,'a'],[1,1,'a'],[2,1,'a'],[3,1,'a']] },
-    O: { name: 'Triceratops',    color: '#c4724c', accent: '#f4e6b0', N: 2, s0: 0, m: [[0,0,'a'],[1,0,'a'],[0,1,'a'],[1,1,'a']] },
+    I: { name: 'Brachiosaurus',  color: '#3f8f86', accent: '#aef5e6', N: 4, s0: 0, m: [[0,1,'tail'],[1,1,'body'],[2,1,'neck'],[3,1,'head']] },
+    O: { name: 'Triceratops',    color: '#c4724c', accent: '#f4e6b0', N: 2, s0: 0, m: [[0,0,'frill'],[1,0,'horn'],[0,1,'leg'],[1,1,'leg']] },
     T: { name: 'Tyrannosaurus',  color: '#8a4829', accent: '#f3d9a8', N: 3, s0: 2,   // spawns in SRS state 2 (leg down)
-         m: [[0,1,'a'],[1,1,'a'],[2,1,'a'],[1,2,'a']] },
-    S: { name: 'Velociraptor',   color: '#cf6d1f', accent: '#2b1608', N: 3, s0: 0, m: [[0,1,'a'],[1,1,'a'],[1,0,'a'],[2,0,'a']] },
-    Z: { name: 'Stegosaurus',    color: '#5d7d38', accent: '#ff9d3c', N: 3, s0: 0, m: [[0,0,'a'],[1,0,'a'],[1,1,'a'],[2,1,'a']] },
-    J: { name: 'Ankylosaurus',   color: '#617789', accent: '#d3def2', N: 3, s0: 0, m: [[0,0,'a'],[0,1,'a'],[1,1,'a'],[2,1,'a']] },
-    L: { name: 'Dilophosaurus',  color: '#6d5a8a', accent: '#ff6d4d', N: 3, s0: 0, m: [[2,0,'a'],[0,1,'a'],[1,1,'a'],[2,1,'a']] },
+         m: [[0,1,'tail'],[1,1,'body'],[2,1,'head'],[1,2,'leg']] },
+    S: { name: 'Velociraptor',   color: '#cf6d1f', accent: '#2b1608', N: 3, s0: 0, m: [[0,1,'tail'],[1,1,'leg'],[1,0,'body'],[2,0,'head']] },
+    Z: { name: 'Stegosaurus',    color: '#5d7d38', accent: '#ff9d3c', N: 3, s0: 0, m: [[0,0,'tail'],[1,0,'plate'],[1,1,'body'],[2,1,'head']] },
+    J: { name: 'Ankylosaurus',   color: '#617789', accent: '#d3def2', N: 3, s0: 0, m: [[0,0,'armor'],[0,1,'club'],[1,1,'armor'],[2,1,'head']] },
+    L: { name: 'Dilophosaurus',  color: '#6d5a8a', accent: '#ff6d4d', N: 3, s0: 0, m: [[2,0,'head'],[0,1,'tail'],[1,1,'body'],[2,1,'body']] },
   };
   const KINDS = Object.keys(PIECES);
   /* bounding box of each dinosaur in its spawn orientation (= size of its sprite in cells) */
@@ -51,6 +51,7 @@
   const boardCv = $('board'), holdCv = $('hold'), nextCv = $('next'), bgCv = $('bg');
   const bctx = boardCv.getContext('2d'), hctx = holdCv.getContext('2d'), nctx = nextCv.getContext('2d');
   const overlay = $('overlay'), ovTitle = $('ovTitle'), ovText = $('ovText'), ovBtn = $('ovBtn');
+  const gfxBtn = $('gfxBtn');
   const elScore = $('score'), elLevel = $('level'), elLines = $('lines'), elBest = $('best'), elCur = $('curName');
 
   /* ---------- State ---------- */
@@ -63,6 +64,7 @@
   let heldL = false, heldR = false, heldDown = false, hDir = 0, dasT = 0, arrT = 0;
   let particles = [], floaters = [], shake = 0;
   let muted = false;
+  let gfx = 'realistic';          // 'realistic' | 'classic'
 
   try { best = parseInt(localStorage.getItem('dinotetris.best') || '0', 10) || 0; } catch (e) { /* storage unavailable */ }
 
@@ -76,7 +78,7 @@
 
   function makePiece(k) {
     const d = PIECES[k];
-    return { k, id: ++pieceSeq, rot: 0, x: Math.floor((COLS - d.N) / 2), y: 0, minos: d.m.map(([x, y]) => ({ x, y, mx: x - BB[k].x0, my: y - BB[k].y0 })) };
+    return { k, id: ++pieceSeq, rot: 0, x: Math.floor((COLS - d.N) / 2), y: 0, minos: d.m.map(([x, y, role]) => ({ x, y, role, mx: x - BB[k].x0, my: y - BB[k].y0 })) };
   }
   function collides(minos, px, py) {
     for (const m of minos) {
@@ -246,8 +248,253 @@
     if (actx && musicBus) musicBus.gain.setTargetAtTime(0, actx.currentTime, 0.08);
   }
 
+  /* classic tiles were drawn for the original animal/shape pairing, so S and Z borrow each other's decorations */
+  const SWAP = { S: 'Z', Z: 'S' };
+  const classic = (() => {
   /* ==========================================================================
-     GRAPHICS — every dinosaur is one hand-built illustration (a "sprite") that
+     CLASSIC style — bright scaly tiles that merge into one creature
+     ========================================================================== */
+  const shadeCache = new Map();
+  function shade(hex, a) {
+    const key = hex + a; let v = shadeCache.get(key); if (v) return v;
+    const n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255, t = a < 0 ? 0 : 255, p = Math.abs(a);
+    v = `rgb(${Math.round(r + (t - r) * p)},${Math.round(g + (t - g) * p)},${Math.round(b + (t - b) * p)})`;
+    shadeCache.set(key, v); return v;
+  }
+  function rgba(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
+  function rrect(c, x, y, w, h, [tl, tr, br, bl]) {
+    c.moveTo(x + tl, y); c.lineTo(x + w - tr, y); c.arcTo(x + w, y, x + w, y + tr, tr);
+    c.lineTo(x + w, y + h - br); c.arcTo(x + w, y + h, x + w - br, y + h, br);
+    c.lineTo(x + bl, y + h); c.arcTo(x, y + h, x, y + h - bl, bl);
+    c.lineTo(x, y + tl); c.arcTo(x, y, x + tl, y, tl); c.closePath();
+  }
+  function disc(c, x, y, r) { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); }
+  function poly(c, pts) { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.closePath(); }
+
+  /** Local-frame geometry. lj = [up,right,down,left] joined to a neighbour cell of the SAME dinosaur. */
+  function bodyGeom(k, role, lj) {
+    const I = 0.025;
+    let x0 = lj[3] ? -0.5 : -0.5 + I, x1 = lj[1] ? 0.5 : 0.5 - I, y0 = lj[0] ? -0.5 : -0.5 + I, y1 = lj[2] ? 0.5 : 0.5 - I;
+    const R = [0.13, 0.13, 0.13, 0.13];     // tl, tr, br, bl
+    let taper = null;
+    if (role === 'neck') { y0 = -0.3; y1 = 0.3; }
+    if (k === 'I' && role === 'head') { y0 = -0.32; y1 = 0.32; }
+    if (role === 'head' || role === 'horn') { R[1] = 0.34; R[2] = 0.28; }
+    if (role === 'tail' || role === 'club') { R[0] = 0.2; R[3] = 0.2; if (!lj[0] && !lj[2]) taper = role === 'club' ? 0.22 : 0.16; }
+    if (lj[0]) { R[0] = 0; R[1] = 0; } if (lj[1]) { R[1] = 0; R[2] = 0; }
+    if (lj[2]) { R[2] = 0; R[3] = 0; } if (lj[3]) { R[3] = 0; R[0] = 0; }
+    return { x0, x1, y0, y1, R, taper };
+  }
+  function bodyPath(c, g) {
+    c.beginPath();
+    if (g.taper != null) {
+      const t = g.taper, lx = g.x0 + 0.07;
+      c.moveTo(lx, -t); c.lineTo(g.x1, g.y0); c.lineTo(g.x1, g.y1); c.lineTo(lx, t); c.quadraticCurveTo(g.x0 - 0.02, 0, lx, -t); c.closePath();
+    } else rrect(c, g.x0, g.y0, g.x1 - g.x0, g.y1 - g.y0, g.R);
+  }
+  /** outline only on edges that are NOT glued to the same dinosaur */
+  function bodyStroke(c, g, lj) {
+    c.beginPath();
+    if (g.taper != null) {
+      const t = g.taper, lx = g.x0 + 0.07;
+      c.moveTo(lx, -t); c.lineTo(g.x1, g.y0);
+      c.moveTo(g.x1, g.y1); c.lineTo(lx, t);
+      c.quadraticCurveTo(g.x0 - 0.02, 0, lx, -t);
+      if (!lj[1]) { c.moveTo(g.x1, g.y0); c.lineTo(g.x1, g.y1); }
+      return;
+    }
+    const { x0, x1, y0, y1 } = g, [tl, tr, br, bl] = g.R, P = Math.PI;
+    if (!lj[0]) { c.moveTo(x0 + tl, y0); c.lineTo(x1 - tr, y0); }
+    if (!lj[1]) { c.moveTo(x1, y0 + tr); c.lineTo(x1, y1 - br); }
+    if (!lj[2]) { c.moveTo(x1 - br, y1); c.lineTo(x0 + bl, y1); }
+    if (!lj[3]) { c.moveTo(x0, y1 - bl); c.lineTo(x0, y0 + tl); }
+    if (tr > 0) { c.moveTo(x1 - tr, y0); c.arc(x1 - tr, y0 + tr, tr, -P / 2, 0); }
+    if (br > 0) { c.moveTo(x1, y1 - br); c.arc(x1 - br, y1 - br, br, 0, P / 2); }
+    if (bl > 0) { c.moveTo(x0 + bl, y1); c.arc(x0 + bl, y1 - bl, bl, P / 2, P); }
+    if (tl > 0) { c.moveTo(x0, y0 + tl); c.arc(x0 + tl, y0 + tl, tl, P, P * 1.5); }
+  }
+
+  function eye(c, x, y, r, iris) {
+    c.fillStyle = 'rgba(0,0,0,.7)'; disc(c, x, y, r * 1.3); c.fill();
+    const eg = c.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+    eg.addColorStop(0, '#fffbd0'); eg.addColorStop(0.35, iris); eg.addColorStop(1, shade(iris.startsWith('#') ? iris : '#aa6600', -0.45));
+    c.fillStyle = eg; disc(c, x, y, r); c.fill();
+    c.fillStyle = '#080400'; c.beginPath(); c.ellipse(x, y, r * 0.28, r * 0.86, 0, 0, Math.PI * 2); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.95)'; disc(c, x - r * 0.38, y - r * 0.4, r * 0.2); c.fill();
+  }
+  function teeth(c, x0, x1, y, n, h) {
+    c.fillStyle = '#fff8e2'; c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 0.015;
+    const step = (x1 - x0) / n;
+    for (let i = 0; i < n; i++) { const x = x0 + i * step; poly(c, [[x, y], [x + step * 0.85, y], [x + step * 0.42, y + h]]); c.fill(); c.stroke(); }
+  }
+
+  /** anatomical skin texture, drawn in the cell's local frame; periods fit the cell so neighbours tile seamlessly */
+  function texture(c, k, role, d, lj) {
+    c.strokeStyle = 'rgba(0,0,0,.17)'; c.lineWidth = 0.022;
+    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
+      c.beginPath(); c.arc(i * 0.5 + (j & 1 ? 0.25 : 0), j * 0.25 + 0.1, 0.17, 0.25, Math.PI - 0.25); c.stroke();
+    }
+    c.strokeStyle = 'rgba(255,255,255,.07)';
+    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
+      c.beginPath(); c.arc(i * 0.5 + (j & 1 ? 0.25 : 0), j * 0.25 + 0.085, 0.17, Math.PI + 0.4, Math.PI * 2 - 0.4); c.stroke();
+    }
+    if (!lj[2]) { const bg = c.createLinearGradient(0, 0.2, 0, 0.5); bg.addColorStop(0, 'rgba(255,238,190,0)'); bg.addColorStop(1, 'rgba(255,238,190,.34)'); c.fillStyle = bg; c.fillRect(-0.6, 0.2, 1.2, 0.35); }
+    if (!lj[0]) { c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(-0.6, -0.55, 1.2, 0.17); }
+    if (k === 'Z') {
+      c.fillStyle = 'rgba(35,14,0,.42)';
+      for (let i = -2; i <= 3; i++) { const x = i * 0.5 - 0.2; poly(c, [[x - 0.1, -0.5], [x + 0.03, -0.5], [x + 0.25, 0.5], [x + 0.12, 0.5]]); c.fill(); }
+    } else if (k === 'I') {
+      c.fillStyle = 'rgba(255,255,255,.2)'; disc(c, -0.2, -0.12, 0.09); c.fill(); disc(c, 0.26, 0.08, 0.07); c.fill(); disc(c, 0.0, 0.24, 0.06); c.fill();
+      c.fillStyle = 'rgba(0,50,60,.25)'; disc(c, 0.12, -0.2, 0.06); c.fill(); disc(c, -0.3, 0.2, 0.05); c.fill();
+    } else if (k === 'T') {
+      c.fillStyle = 'rgba(0,0,0,.15)'; for (let i = -2; i <= 2; i++) c.fillRect(i * 0.25 - 0.03, -0.5, 0.06, 0.55);
+    } else if (k === 'L') {
+      c.fillStyle = 'rgba(255,255,255,.1)'; for (let i = -2; i <= 2; i++) c.fillRect(-0.5, i * 0.25 - 0.02, 1, 0.04);
+    } else if (k === 'O') {
+      c.fillStyle = 'rgba(80,50,0,.16)'; for (let i = -2; i <= 2; i++) disc(c, i * 0.25, 0.05, 0.05), c.fill();
+    }
+  }
+
+  function decorate(c, k, role, d) {
+    const A = d.accent;
+    c.lineJoin = 'round';
+    switch (role) {
+      case 'head': case 'horn': {
+        if (k === 'T') {
+          eye(c, 0.1, -0.14, 0.1, '#ffc21a');
+          c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 0.045; c.beginPath(); c.moveTo(0.46, 0.1); c.lineTo(-0.15, 0.13); c.stroke();
+          teeth(c, -0.02, 0.44, 0.1, 4, 0.13);
+          c.fillStyle = '#000'; disc(c, 0.38, -0.2, 0.028); c.fill();
+          c.strokeStyle = 'rgba(0,0,0,.6)'; c.lineWidth = 0.045; c.beginPath(); c.moveTo(-0.05, -0.3); c.lineTo(0.28, -0.24); c.stroke();
+        } else if (k === 'Z') {
+          eye(c, 0.12, -0.12, 0.09, '#ff3b2f');
+          c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 0.04; c.beginPath(); c.moveTo(0.46, 0.12); c.lineTo(-0.1, 0.16); c.stroke();
+          teeth(c, 0.0, 0.44, 0.12, 5, 0.14);
+          c.fillStyle = '#000'; disc(c, 0.4, -0.18, 0.025); c.fill();
+        } else if (k === 'L') {
+          c.fillStyle = A; c.strokeStyle = 'rgba(0,0,0,.65)'; c.lineWidth = 0.035;
+          c.beginPath(); c.ellipse(-0.08, -0.34, 0.34, 0.12, -0.12, 0, Math.PI * 2); c.fill(); c.stroke();
+          c.fillStyle = shade(A, -0.3); c.beginPath(); c.ellipse(-0.05, -0.18, 0.26, 0.06, -0.12, 0, Math.PI * 2); c.fill();
+          eye(c, 0.16, 0.0, 0.09, '#ffe14d');
+          c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 0.04; c.beginPath(); c.moveTo(0.46, 0.22); c.lineTo(0.0, 0.24); c.stroke();
+          teeth(c, 0.12, 0.44, 0.22, 3, 0.1);
+          c.fillStyle = '#000'; disc(c, 0.4, -0.04, 0.025); c.fill();
+        } else if (k === 'I') {
+          eye(c, 0.14, -0.06, 0.085, '#fff2a0');
+          c.fillStyle = '#000'; disc(c, 0.4, -0.1, 0.022); c.fill();
+          c.strokeStyle = 'rgba(0,0,0,.65)'; c.lineWidth = 0.035; c.beginPath(); c.arc(0.28, 0.02, 0.14, 0.2, 1.2); c.stroke();
+        } else if (k === 'S') {
+          eye(c, 0.08, -0.12, 0.09, '#ffd34d');
+          c.fillStyle = shade(d.color, -0.5); poly(c, [[0.3, 0.02], [0.5, 0.12], [0.3, 0.32]]); c.fill();
+          c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = 0.03; c.beginPath(); c.moveTo(0.46, 0.14); c.lineTo(-0.1, 0.16); c.stroke();
+        } else if (k === 'J') {
+          eye(c, 0.1, -0.1, 0.09, '#ffd34d');
+          c.fillStyle = A; c.strokeStyle = 'rgba(0,0,0,.65)'; c.lineWidth = 0.03;
+          for (const [x, y] of [[-0.2, -0.33], [0.05, -0.36], [0.28, -0.3]]) { disc(c, x, y, 0.075); c.fill(); c.stroke(); }
+          c.fillStyle = shade(d.color, -0.5); poly(c, [[0.28, 0.06], [0.5, 0.16], [0.3, 0.32]]); c.fill();
+        } else { // Triceratops
+          c.fillStyle = '#f6ecd0'; c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 0.035;
+          poly(c, [[-0.02, -0.12], [0.2, -0.5], [0.34, -0.1]]); c.fill(); c.stroke();
+          poly(c, [[0.32, -0.02], [0.5, -0.3], [0.5, 0.02]]); c.fill(); c.stroke();
+          eye(c, 0.0, 0.1, 0.09, '#ffc21a');
+          c.fillStyle = '#e9c46a'; poly(c, [[0.3, 0.15], [0.5, 0.2], [0.44, 0.46], [0.26, 0.4]]); c.fill(); c.stroke();
+        }
+        break;
+      }
+      case 'frill': {
+        c.fillStyle = A; c.strokeStyle = 'rgba(0,0,0,.65)'; c.lineWidth = 0.03;
+        for (let i = 0; i < 4; i++) { disc(c, -0.375 + i * 0.25, -0.37, 0.115); c.fill(); c.stroke(); }
+        const fg = c.createRadialGradient(0.05, -0.1, 0.02, 0.05, -0.1, 0.34); fg.addColorStop(0, 'rgba(200,50,35,.7)'); fg.addColorStop(1, 'rgba(200,50,35,0)');
+        c.fillStyle = fg; c.fillRect(-0.5, -0.5, 1, 0.9);
+        break;
+      }
+      case 'plate': {
+        const pg = c.createLinearGradient(0, -0.5, 0, -0.1); pg.addColorStop(0, shade(A, 0.35)); pg.addColorStop(1, shade(A, -0.15));
+        c.fillStyle = pg; c.strokeStyle = 'rgba(0,0,0,.75)'; c.lineWidth = 0.04;
+        poly(c, [[-0.38, -0.08], [-0.08, -0.5], [0.38, -0.08]]); c.fill(); c.stroke();
+        c.strokeStyle = 'rgba(120,40,0,.6)'; c.lineWidth = 0.025; c.beginPath(); c.moveTo(-0.06, -0.42); c.lineTo(-0.02, -0.1); c.moveTo(-0.2, -0.22); c.lineTo(-0.04, -0.3); c.stroke();
+        break;
+      }
+      case 'tail': {
+        if (k === 'S') {
+          c.fillStyle = A; c.strokeStyle = 'rgba(0,0,0,.75)'; c.lineWidth = 0.035;
+          poly(c, [[-0.1, -0.12], [0.12, -0.5], [0.34, -0.12]]); c.fill(); c.stroke();
+          c.fillStyle = '#f6ecd0'; poly(c, [[-0.42, -0.1], [-0.3, -0.44], [-0.16, -0.1]]); c.fill(); c.stroke();
+          poly(c, [[-0.46, 0.08], [-0.52, 0.0], [-0.2, 0.0]]); c.fill();
+        }
+        break;
+      }
+      case 'leg': {
+        const lg = c.createLinearGradient(-0.2, 0, 0.2, 0); lg.addColorStop(0, shade(d.color, -0.2)); lg.addColorStop(1, shade(d.color, -0.55));
+        c.fillStyle = lg; c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 0.04;
+        c.beginPath(); rrect(c, -0.2, 0.0, 0.4, 0.42, [0.09, 0.09, 0.09, 0.09]); c.fill(); c.stroke();
+        c.fillStyle = '#f3ead0'; c.lineWidth = 0.02;
+        for (const x of [-0.13, 0, 0.13]) { poly(c, [[x - 0.05, 0.4], [x + 0.05, 0.4], [x, 0.5]]); c.fill(); }
+        break;
+      }
+      case 'club': {
+        const cg = c.createRadialGradient(-0.27, -0.1, 0.03, -0.2, 0, 0.32); cg.addColorStop(0, shade(d.color, 0.3)); cg.addColorStop(1, shade(d.color, -0.45));
+        c.fillStyle = cg; c.strokeStyle = 'rgba(0,0,0,.75)'; c.lineWidth = 0.04;
+        disc(c, -0.2, 0, 0.3); c.fill(); c.stroke();
+        c.fillStyle = A;
+        poly(c, [[-0.33, -0.25], [-0.2, -0.5], [-0.07, -0.25]]); c.fill(); c.stroke();
+        poly(c, [[-0.33, 0.25], [-0.2, 0.5], [-0.07, 0.25]]); c.fill(); c.stroke();
+        break;
+      }
+      case 'armor': {
+        c.strokeStyle = 'rgba(0,0,0,.65)'; c.lineWidth = 0.03;
+        for (const [x, y] of [[-0.27, -0.2], [0.13, -0.26], [-0.07, 0.1], [0.3, 0.12], [-0.32, 0.3]]) {
+          const sg = c.createRadialGradient(x - 0.03, y - 0.03, 0.01, x, y, 0.11); sg.addColorStop(0, '#ffffff'); sg.addColorStop(1, shade(A, -0.4));
+          c.fillStyle = sg; disc(c, x, y, 0.1); c.fill(); c.stroke();
+        }
+        break;
+      }
+      default: break;
+    }
+  }
+
+  const NO_OPT = { ghost: false, white: 0, heat: 0, alpha: 1 };
+  /**
+   * c, x,y = top-left px, s = size, k = dino kind, role, r = quarter-turns,
+   * join = [up,right,down,left] in WORLD space: neighbour belongs to same dinosaur
+   */
+  function drawTile(c, x, y, s, k0, role, r, join, o) {
+    o = o || NO_OPT;
+    const d = PIECES[k0], k = SWAP[k0] || k0, lj = [join ? join[r % 4] : false, join ? join[(1 + r) % 4] : false, join ? join[(2 + r) % 4] : false, join ? join[(3 + r) % 4] : false];
+    const g = bodyGeom(k, role, lj);
+    c.save();
+    c.translate(x + s / 2, y + s / 2); c.rotate(r * Math.PI / 2); c.scale(s, s);
+    if (o.alpha < 1) c.globalAlpha = o.alpha;
+    if (o.ghost) {
+      bodyPath(c, g); c.fillStyle = rgba(d.color, 0.13); c.fill();
+      bodyStroke(c, g, lj); c.strokeStyle = rgba(d.color, 0.85); c.lineWidth = 0.07; c.lineCap = 'round'; c.stroke();
+      c.restore(); return;
+    }
+    // world-space light direction expressed in the local frame
+    const ux = -Math.sin(r * Math.PI / 2), uy = -Math.cos(r * Math.PI / 2);
+    const wTop = join && join[0], wBot = join && join[2];
+    bodyPath(c, g);
+    const gr = c.createLinearGradient(ux * 0.6, uy * 0.6, -ux * 0.6, -uy * 0.6);
+    gr.addColorStop(0, wTop ? d.color : shade(d.color, 0.32)); gr.addColorStop(0.45, d.color); gr.addColorStop(1, wBot ? d.color : shade(d.color, -0.45));
+    c.fillStyle = gr; c.fill();
+    c.save(); c.clip();
+    texture(c, k, role, d, lj);
+    c.rotate(-r * Math.PI / 2);                       // world-space sheen & shadow
+    if (!wTop) { const sg = c.createLinearGradient(0, -0.5, 0, -0.05); sg.addColorStop(0, 'rgba(255,255,255,.3)'); sg.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = sg; c.fillRect(-0.7, -0.7, 1.4, 0.7); }
+    if (!wBot) { const sg = c.createLinearGradient(0, 0.1, 0, 0.5); sg.addColorStop(0, 'rgba(0,0,0,0)'); sg.addColorStop(1, 'rgba(0,0,0,.3)'); c.fillStyle = sg; c.fillRect(-0.7, 0.1, 1.4, 0.7); }
+    c.restore();
+    bodyStroke(c, g, lj); c.lineWidth = 0.05; c.strokeStyle = 'rgba(8,6,2,.78)'; c.lineCap = 'round'; c.stroke();
+    decorate(c, k, role, d);
+    if (o.heat > 0) { bodyPath(c, g); c.fillStyle = `rgba(255,${Math.round(150 - 80 * o.heat)},20,${0.7 * o.heat})`; c.fill(); }
+    if (o.white > 0) { bodyPath(c, g); c.fillStyle = `rgba(255,255,255,${o.white})`; c.fill(); }
+    c.restore();
+  }
+
+    return { drawTile };
+  })();
+
+  /* ==========================================================================
+     REALISTIC style — every dinosaur is one hand-built illustration (a "sprite") that
      covers its whole tetromino. Each board cell shows its own slice of it, so
      cut-up dinosaurs after a line clear still look like pieces of one animal.
      ========================================================================== */
@@ -528,7 +775,7 @@
    * mx,my = slice position inside the sprite, r = quarter turns,
    * join = [up,right,down,left] in WORLD space (neighbour is the same dinosaur; used for the ghost outline).
    */
-  function drawCell(c, x, y, s, k, mx, my, r, join, o) {
+  function drawSprite(c, x, y, s, k, mx, my, r, join, o) {
     o = o || NO_OPT;
     const spr = sprites[k]; if (!spr) return;
     c.save();
@@ -559,6 +806,13 @@
       c.drawImage(spr, mx * SPR - f, my * SPR - f, SPR + 2 * f, SPR + 2 * f, -s / 2 - e, -s / 2 - e, s + 2 * e, s + 2 * e);
     }
     c.restore();
+  }
+
+
+  /* ---------- graphics style switch ---------- */
+  function drawCell(c, x, y, s, k, mx, my, r, join, o, role) {
+    if (gfx === 'classic') classic.drawTile(c, x, y, s, k, role, r, join, o);
+    else drawSprite(c, x, y, s, k, mx, my, r, join, o);
   }
 
   /* ---------- Particles & floating text ---------- */
@@ -619,7 +873,7 @@
   function rotate(dir) {
     if (!cur || cur.k === 'O') return;
     const d = PIECES[cur.k], N = d.N;
-    const rotated = cur.minos.map((m) => (dir > 0 ? { x: N - 1 - m.y, y: m.x, mx: m.mx, my: m.my } : { x: m.y, y: N - 1 - m.x, mx: m.mx, my: m.my }));
+    const rotated = cur.minos.map((m) => (dir > 0 ? { x: N - 1 - m.y, y: m.x, role: m.role, mx: m.mx, my: m.my } : { x: m.y, y: N - 1 - m.x, role: m.role, mx: m.mx, my: m.my }));
     const from = (d.s0 + cur.rot) % 4, to = (d.s0 + cur.rot + dir + 4) % 4;
     const table = cur.k === 'I' ? KICKS_I : KICKS_JLSTZ;
     for (const [kx, ky] of table[from + '>' + to]) {
@@ -654,7 +908,7 @@
     for (const m of c.minos) {
       const bx = c.x + m.x, by = c.y + m.y;
       if (by >= HIDDEN) allHidden = false;
-      if (by >= 0) board[by][bx] = { k: c.k, mx: m.mx, my: m.my, r: c.rot, id: c.id, f: now };
+      if (by >= 0) board[by][bx] = { k: c.k, role: m.role, mx: m.mx, my: m.my, r: c.rot, id: c.id, f: now };
       const px = (bx + 0.5) * cs, py = (by - HIDDEN + 1) * cs;
       burst(px, py - cs * 0.5, PIECES[c.k].color, 2, cs * 2.4);
       if (!c.minos.some((o) => o.x === m.x && o.y === m.y + 1)) dust(px, py, fromHard ? 3 : 2);   // dust only under the feet
@@ -857,8 +1111,13 @@
   function drawPiecePreview(c, k, cxm, cym, s, dim) {
     const bb = BB[k], w = bb.w * s, h = bb.h * s;
     c.save(); if (dim) c.globalAlpha = 0.35;
-    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
-    c.drawImage(sprites[k], cxm - w / 2, cym - h / 2, w, h);
+    if (gfx === 'classic') {
+      const set = new Set(PIECES[k].m.map(([x, y]) => x + ',' + y));
+      for (const [x, y, role] of PIECES[k].m) classic.drawTile(c, cxm - w / 2 + (x - bb.x0) * s, cym - h / 2 + (y - bb.y0) * s, s, k, role, 0, joinFor(set, x, y));
+    } else {
+      c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+      c.drawImage(sprites[k], cxm - w / 2, cym - h / 2, w, h);
+    }
     c.restore();
   }
   function drawPreviews() {
@@ -937,18 +1196,18 @@
         }
         const id = cell.id, up = board[r - 1] && board[r - 1][col], dn = board[r + 1] && board[r + 1][col];
         const join = [!!up && up.id === id, !!board[r][col + 1] && board[r][col + 1].id === id, !!dn && dn.id === id, !!board[r][col - 1] && board[r][col - 1].id === id];
-        drawCell(c, col * cs, (r - HIDDEN) * cs, cs, cell.k, cell.mx, cell.my, cell.r, join, setOpt(false, Math.max(0, 1 - (now - cell.f) / 240) * 0.65, heat, alpha));
+        drawCell(c, col * cs, (r - HIDDEN) * cs, cs, cell.k, cell.mx, cell.my, cell.r, join, setOpt(false, Math.max(0, 1 - (now - cell.f) / 240) * 0.65, heat, alpha), cell.role);
       }
       // ghost + active piece
       if (cur) {
         const set = new Set(cur.minos.map((m) => m.x + ',' + m.y)), gy = ghostY();
         for (const m of cur.minos) {
           const by = gy + m.y - HIDDEN; if (by < 0) continue;
-          drawCell(c, (cur.x + m.x) * cs, by * cs, cs, cur.k, m.mx, m.my, cur.rot, joinFor(set, m.x, m.y), setOpt(true, 0, 0, 1));
+          drawCell(c, (cur.x + m.x) * cs, by * cs, cs, cur.k, m.mx, m.my, cur.rot, joinFor(set, m.x, m.y), setOpt(true, 0, 0, 1), m.role);
         }
         for (const m of cur.minos) {
           const by = cur.y + m.y - HIDDEN; if (by < -1) continue;
-          drawCell(c, (cur.x + m.x) * cs, by * cs, cs, cur.k, m.mx, m.my, cur.rot, joinFor(set, m.x, m.y), setOpt(false, 0, 0, 1));
+          drawCell(c, (cur.x + m.x) * cs, by * cs, cs, cur.k, m.mx, m.my, cur.rot, joinFor(set, m.x, m.y), setOpt(false, 0, 0, 1), m.role);
         }
       }
     }
@@ -1084,6 +1343,16 @@
     if (clearing) { c.fillStyle = `rgba(255,120,30,${0.07 + 0.05 * Math.sin(t * 30)})`; c.fillRect(0, 0, innerWidth, innerHeight); }
   }
 
+
+  function setGfx(v, announce) {
+    gfx = v === 'classic' ? 'classic' : 'realistic';
+    try { localStorage.setItem('dinotetris.gfx', gfx); } catch (e) { /* ignore */ }
+    if (gfxBtn) gfxBtn.title = 'Graphics: ' + (gfx === 'classic' ? 'Classic' : 'Realistic') + ' (G)';
+    if (board) drawPreviews();
+    if (announce) floatText(gfx === 'classic' ? 'GRAPHICS: CLASSIC' : 'GRAPHICS: REALISTIC', '#9ff0b0', 0.8);
+  }
+  const toggleGfx = () => setGfx(gfx === 'classic' ? 'realistic' : 'classic', true);
+
   /* ---------- Input ---------- */
   function pressH(dir) {
     if (dir < 0) heldL = true; else heldR = true;
@@ -1102,9 +1371,10 @@
 
   const KEYMAP = {
     ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'down', ArrowUp: 'rot', KeyX: 'rot', KeyZ: 'rotccw', ControlLeft: 'rotccw',
-    Space: 'drop', KeyC: 'hold', ShiftLeft: 'hold', ShiftRight: 'hold', KeyP: 'pause', Escape: 'pause', KeyR: 'restart', KeyM: 'mute', Enter: 'enter',
+    Space: 'drop', KeyG: 'gfx', KeyC: 'hold', ShiftLeft: 'hold', ShiftRight: 'hold', KeyP: 'pause', Escape: 'pause', KeyR: 'restart', KeyM: 'mute', Enter: 'enter',
   };
   function actDown(a) {
+    if (a === 'gfx') return toggleGfx();
     if (a === 'mute') { setMuted(!muted); if (!muted) tone(440, 0.08, 'triangle', 0.05); return; }
     if (a === 'restart') { audio(); return resetGame(); }
     if (a === 'enter') { if (state !== 'playing') startOrResume(); return; }
@@ -1134,6 +1404,7 @@
   addEventListener('blur', () => { heldL = heldR = heldDown = false; hDir = 0; if (state === 'playing') togglePause(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'playing') togglePause(); });
   ovBtn.addEventListener('click', startOrResume);
+  if (gfxBtn) gfxBtn.addEventListener('click', () => { toggleGfx(); gfxBtn.blur(); });
 
   document.querySelectorAll('.touch button').forEach((b) => {
     const a = b.dataset.act, holdable = a === 'left' || a === 'right' || a === 'down';
@@ -1155,6 +1426,9 @@
   addEventListener('resize', relayout); addEventListener('orientationchange', relayout);
   if (window.visualViewport) window.visualViewport.addEventListener('resize', relayout);
   board = newBoard(); queue = []; score = 0; level = 1; lines = 0; hud();
+  let startGfx = 'realistic';
+  try { startGfx = new URLSearchParams(location.search).get('gfx') || localStorage.getItem('dinotetris.gfx') || 'realistic'; } catch (e) { /* ignore */ }
+  setGfx(startGfx, false);
   buildSprites();
   layout();
   showOverlay('DINO TETRIS', 'Seven dinosaurs fall from the sky.\nClear rows — meteors will wipe them out!', 'Start game');
