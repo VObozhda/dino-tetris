@@ -734,15 +734,42 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
+  let compact = false;
   function layout() {
     dpr = Math.min(window.devicePixelRatio || 1, 2.5);
-    const narrow = innerWidth <= 760, touch = matchMedia('(pointer: coarse)').matches;
-    const availH = innerHeight - (narrow ? 215 : 118) - (touch ? 66 : 0);
-    const availW = narrow ? innerWidth - 24 : innerWidth - 2 * 172 - 70;
-    cs = Math.max(14, Math.min(38, Math.floor(Math.min(availH / VIS, availW / COLS))));
+    const root = document.documentElement, app = document.querySelector('.app');
+    const touch = matchMedia('(pointer: coarse)').matches, landscape = innerWidth > innerHeight;
+    const grid = !landscape && innerWidth <= 900;              // portrait phone / small tablet
+    const short = innerHeight <= 520;                          // phone held sideways
+    compact = grid || (touch && short);
+    const flags = { touch, grid, compact, short, float: touch && short && landscape };
+    for (const k in flags) root.classList.toggle(k, !!flags[k]);
+
+    // preview canvases first: their size changes the height of the panels we measure below
+    sizeCanvas(holdCv, hctx, compact ? 84 : 130, compact ? 44 : 70);
+    sizeCanvas(nextCv, nctx, compact ? 84 : 130, compact ? 80 : 5 * 62);
+
+    // measure what is really left for the board
+    const cstyle = getComputedStyle(app), padV = parseFloat(cstyle.paddingTop) + parseFloat(cstyle.paddingBottom), padH = parseFloat(cstyle.paddingLeft) + parseFloat(cstyle.paddingRight);
+    const gap = parseFloat(cstyle.rowGap) || 0;
+    const title = document.querySelector('.title'), bar = document.querySelector('.touch'), bs = getComputedStyle(bar);
+    const barInFlow = bs.display !== 'none' && bs.position === 'static';
+    const q = (s) => document.querySelector(s);
+    let used = padV + 12;                                      // + board border & safety margin
+    let blocks = 1;                                            // the .game block
+    if (title.offsetHeight) { used += title.offsetHeight; blocks++; }
+    if (barInFlow) { used += bar.offsetHeight; blocks++; }
+    used += gap * (blocks - 1);
+    let availW;
+    if (grid) {
+      used += Math.max(q('.p-hold').offsetHeight, q('.stats').offsetHeight, q('.p-next').offsetHeight) + 6;
+      availW = app.clientWidth - padH - 8;
+    } else {
+      availW = app.clientWidth - padH - 2 * q('.side').offsetWidth - 32 - 8;
+    }
+    const availH = app.clientHeight - used;
+    cs = Math.max(10, Math.min(38, Math.floor(Math.min(availH / VIS, availW / COLS))));
     sizeCanvas(boardCv, bctx, COLS * cs, VIS * cs);
-    sizeCanvas(holdCv, hctx, narrow ? 96 : 130, narrow ? 56 : 70);
-    sizeCanvas(nextCv, nctx, narrow ? 100 : 130, narrow ? 150 : 5 * 62);
     buildBoardBg(); drawPreviews(); drawBgStatic();
   }
 
@@ -758,19 +785,19 @@
   }
   function drawPreviews() {
     if (!board) return;
-    const narrow = innerWidth <= 760;
+    const narrow = compact;
     const hw = parseFloat(holdCv.style.width), hh = parseFloat(holdCv.style.height);
     hctx.clearRect(0, 0, hw, hh);
     if (holdKind) {
-      drawPiecePreview(hctx, holdKind, hw / 2, hh / 2 - (narrow ? 0 : 6), narrow ? 14 : 19, !canHold);
+      drawPiecePreview(hctx, holdKind, hw / 2, hh / 2 - (narrow ? 0 : 6), narrow ? 12 : 19, !canHold);
       if (!narrow) { hctx.fillStyle = '#c9d8c4'; hctx.font = '10px sans-serif'; hctx.textAlign = 'center'; hctx.fillText(PIECES[holdKind].name, hw / 2, hh - 3); }
     }
     const nw = parseFloat(nextCv.style.width), nh = parseFloat(nextCv.style.height);
     nctx.clearRect(0, 0, nw, nh);
-    const slots = narrow ? 2 : 5, slotH = narrow ? 52 : 62;
+    const slots = narrow ? 2 : 5, slotH = narrow ? 40 : 62;
     for (let i = 0; i < slots; i++) {
       const k = queue[i]; if (!k) continue;
-      drawPiecePreview(nctx, k, nw / 2, i * slotH + (narrow ? slotH / 2 : 28), narrow ? 14 : (i === 0 ? 20 : 17), false);
+      drawPiecePreview(nctx, k, nw / 2, i * slotH + (narrow ? slotH / 2 : 28), narrow ? 12 : (i === 0 ? 20 : 17), false);
       if (!narrow) { nctx.fillStyle = '#c9d8c4'; nctx.font = '10px sans-serif'; nctx.textAlign = 'center'; nctx.fillText(PIECES[k].name, nw / 2, i * slotH + slotH - 3); }
     }
   }
@@ -1044,7 +1071,10 @@
     requestAnimationFrame(frame);
   }
 
-  addEventListener('resize', layout);
+  let layoutTimer = null;
+  const relayout = () => { clearTimeout(layoutTimer); layoutTimer = setTimeout(layout, 80); };
+  addEventListener('resize', relayout); addEventListener('orientationchange', relayout);
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', relayout);
   board = newBoard(); queue = []; score = 0; level = 1; lines = 0; hud();
   layout();
   showOverlay('DINO TETRIS', 'Семь динозавров падают с неба.\nСобирай ряды — метеориты сметут их!', 'Начать игру');
